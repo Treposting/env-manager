@@ -19,7 +19,7 @@ Native macOS app that manages env values and test logins per project. See README
 
 - `Sources/EnvCore`: logic without UI. `Workspace` makes every change and saves names and values together.
 - `Sources/EnvManager`: the SwiftUI app. `Update/` is ported from Marquee's updater.
-- `site/`: the website, one HTML file laid out as an env file: each section is a KEY=value row, and orange means missing. Move a feature out of its "Missing" row when it ships. Update it when a user-facing feature changes. `site/assets/logo.svg` and `scripts/make-icon.swift` share their geometry.
+- `site/`: the website, one HTML file laid out as an env file: each section is a KEY=value row, and orange means missing. Move a feature out of its "Missing" row when it ships. Update it when a user-facing feature changes. The Download button must give people the DMG directly; no build-from-source steps on the site. The import demo in it copies the rules of `EnvironmentGuess` and `ImportPlan`. `site/assets/logo.svg` and `scripts/make-icon.swift` share their geometry.
 - Releasing and signing: docs/RELEASING.md. Never change the signing certificate or bundle ID.
 
 ## Next
