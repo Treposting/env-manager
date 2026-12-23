@@ -13,7 +13,8 @@ extension NSWindow {
             let fitting = content.fittingSize
             if fitting.width > 10, fitting.height > 10 { setContentSize(fitting) }
         }
-        guard let visible = (NSScreen.underMouse ?? screen ?? NSScreen.main)?.visibleFrame else { return }
+        let underMouse = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+        guard let visible = (underMouse ?? screen ?? NSScreen.main)?.visibleFrame else { return }
         let size = frame.size
         let origin = NSPoint(
             x: (visible.midX - size.width / 2).rounded(),
