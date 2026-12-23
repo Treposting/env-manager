@@ -7,8 +7,10 @@
   <meta name="description" content="A Mac app that keeps every project's env values and test logins in your Keychain, and shows which ones are missing in each environment.">
   <meta property="og:title" content="Env Manager for Mac">
   <meta property="og:description" content="Keeps every project's env values and test logins on your Mac, and shows which ones are missing.">
-  <!-- Social sites need full addresses here: change this one when the custom domain is set up. -->
-  <meta property="og:image" content="https://treposting.github.io/env-manager/assets/og.png">
+  <!-- Social sites and search engines need full addresses here. -->
+  <meta property="og:url" content="https://env-manager.nahid.bd/">
+  <meta property="og:image" content="https://env-manager.nahid.bd/assets/og.png">
+  <link rel="canonical" href="https://env-manager.nahid.bd/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="preload" href="assets/hyperlegible.woff2" as="font" type="font/woff2" crossorigin>
@@ -28,12 +30,13 @@
       --missing: #FFB03A;
       --on-missing: #2B1B00;
       --desk: #14685D;
+      --sheet: #EAF3EF;
       --mono: "Hyperlegible Mono", ui-monospace, Menlo, monospace;
       --side: clamp(18px, 3.4vw, 52px);
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --page: #0A211E; --ink: #E4F3ED; --soft: #A6C4BB; --rule: #3B5F58; --equals: #5F8C81; --desk: #104C45; color-scheme: dark; }
+      :root { --page: #0A211E; --ink: #E4F3ED; --soft: #A6C4BB; --rule: #3B5F58; --equals: #5F8C81; --desk: #104C45; --sheet: #14332E; color-scheme: dark; }
     }
 
     * { box-sizing: border-box; margin: 0; }
@@ -45,6 +48,12 @@
     button { font: inherit; color: inherit; cursor: pointer; }
     code { font-family: var(--mono); overflow-wrap: anywhere; }
     :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    .get { display: inline-block; border-radius: 99px; padding: 15px 34px; background: var(--ink); color: var(--page); font-size: 22px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .get:hover { background: var(--desk); color: #FFFFFF; }
+    .get.small { padding: 5px 16px; font-size: inherit; }
+    .offer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; margin-top: 40px; }
+    .offer p { color: var(--soft); font-size: 17px; }
+    #install { scroll-margin-top: 58px; }
     [hidden] { display: none !important; }
 
     .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px var(--side); background: var(--page); border-bottom: 1.5px solid var(--rule); }
@@ -78,11 +87,29 @@
     .desk picture { display: block; margin: 34px 0 -70px calc((100% + 32px) / 3); }
     .desk img { width: 960px; max-width: none; }
 
-    .paste { position: relative; padding-bottom: 60px; }
-    .paste pre { font-size: clamp(15px, 1.65vw, 23px); line-height: 1.6; overflow: hidden; }
-    .paste pre span { background: #BFD9FF; color: #0C2F2A; box-shadow: 0 .18em 0 #BFD9FF, 0 -.18em 0 #BFD9FF; }
-    .paste picture { display: block; width: min(560px, 76%); margin: -74px 0 0 auto; position: relative; }
-    .paste img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)) drop-shadow(0 16px 26px rgb(0 0 0 / .22)); }
+    /* Paste a file: a small copy of the app's import sheet, with its real rules. */
+    .paste { padding-bottom: 84px; }
+    .files { display: flex; flex-wrap: wrap; margin-top: 34px; border-bottom: 1.5px solid var(--rule); }
+    .files button { border: 0; background: none; padding: 8px 18px; font: 500 17px/1.4 var(--mono); }
+    .files button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+    .paste pre { padding: 20px 0 74px; font-size: clamp(15px, 1.5vw, 20px); line-height: 1.6; min-height: 240px; }
+    .sheet { width: min(540px, 88%); margin: -58px 0 0 auto; position: relative; padding: 22px; border: 1.5px solid var(--rule); border-radius: 22px; background: var(--sheet); font-size: 17px; }
+    .sheet h3 { font-size: 18px; font-weight: 650; margin-bottom: 12px; }
+    .sheet select { font: inherit; color: inherit; margin-left: 8px; padding: 5px 10px; border: 1.5px solid var(--equals); border-radius: 9px; background: var(--page); }
+    #hint { color: var(--soft); margin-top: 10px; }
+    #plan { list-style: none; padding: 2px 16px; margin: 16px 0; background: var(--page); border-radius: 12px; }
+    #plan li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 9px 0; }
+    #plan li + li { border-top: 1px solid color-mix(in srgb, var(--equals) 45%, transparent); }
+    #plan code { font-weight: 500; }
+    #plan .on::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--dot); }
+    #plan .off { color: var(--soft); }
+    .end { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; }
+    .end button { margin-left: auto; border: 0; border-radius: 99px; padding: 7px 22px; background: var(--ink); color: var(--page); font-weight: 600; }
+    .end button:disabled { opacity: .4; cursor: default; }
+
+    .steps { padding-left: 1.3em; max-width: 36em; }
+    .steps li + li { margin-top: 18px; }
+    .steps li::marker { font-family: var(--mono); color: var(--soft); }
 
     /* Try it: fill in the holes. */
     .grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 34px; }
@@ -122,7 +149,11 @@
       .desk { padding-bottom: 0; }
       .desk picture { margin: 22px 0 -40px; }
       .desk img { width: 720px; }
-      .paste picture { width: 100%; margin-top: 22px; }
+      .source, #filter { display: none; }
+      .sheet { width: 100%; margin-top: -40px; padding: 18px; }
+      .files { flex-wrap: nowrap; }
+      .files button { flex: 1; padding-inline: 4px; font-size: 15px; }
+      .offer { margin-top: 28px; }
       .grid col:first-child { width: 0; }
       .grid, .grid thead, .grid tbody { display: block; }
       .grid colgroup, .grid thead th:first-child { display: none; }
@@ -139,7 +170,8 @@
     <img src="assets/logo.svg" alt="">
     <b>Env Manager</b>
     <button type="button" id="filter" aria-pressed="false" hidden></button>
-    <a href="https://github.com/Treposting/env-manager">GitHub</a>
+    <a class="source" href="https://github.com/Treposting/env-manager">GitHub</a>
+    <a class="get small" data-get href="https://github.com/Treposting/env-manager/releases/latest">Download</a>
   </div>
 
   <main>
@@ -150,17 +182,12 @@
           <img class="icon" src="assets/icon.webp" width="512" height="512" alt="The app icon: an equals sign with three dots for its lower bar.">
         </picture>
       </div>
-      <h1>A Mac app that keeps every project's env values and test logins, and points at the ones you forgot.</h1>
-    </section>
-
-    <section class="row missing" id="download">
-      <h2>DOWNLOAD</h2>
       <div>
-        <p class="say">Missing. The first release isn't out yet.</p>
-        <p class="note">You can build it today if you have Xcode 26. It runs on macOS 13 and later.</p>
-        <pre tabindex="0" style="margin-top:18px"><code>git clone https://github.com/Treposting/env-manager
-cd env-manager
-make run</code></pre>
+        <h1>A Mac app that keeps every project's env values and test logins, and points at the ones you forgot.</h1>
+        <div class="offer" id="offer">
+          <a class="get" data-get href="https://github.com/Treposting/env-manager/releases/latest">Download for Mac</a>
+          <p><span id="facts">For Apple Silicon and Intel, macOS 13 or later.</span><br><a href="#install">Opening it the first time</a></p>
+        </div>
       </div>
     </section>
 
@@ -191,18 +218,17 @@ make run</code></pre>
     <section class="row paste">
       <h2>PASTE_A_WHOLE_FILE</h2>
       <div>
-        <pre aria-label="Four lines of a .env file, selected"><span>NODE_ENV=staging</span>
-<span>DATABASE_URL=postgres://demo:changed@localhost/shop</span>
-<span>REDIS_URL=redis://localhost:6379</span>
-<span>SMTP_HOST=</span>
-
-
-</pre>
-        <picture>
-          <source srcset="assets/import-dark.webp" media="(prefers-color-scheme: dark)">
-          <img loading="lazy" src="assets/import-light.webp" width="580" height="470" alt="The import sheet. It suggests staging, and marks one key as new and one as changing.">
-        </picture>
-        <p class="note">It read <code>NODE_ENV</code> and suggested staging. It also noticed that <code>DATABASE_URL</code> would replace a value you already have, and that <code>SMTP_HOST</code> came in empty. Nothing is saved until you press Import.</p>
+        <p class="say">Paste a .env and the app works out where it belongs. If it can't tell, it asks.</p>
+        <div class="files" id="files" role="group" aria-label="Example files"></div>
+        <pre id="text" tabindex="0" aria-label="The example file"></pre>
+        <div class="sheet" id="sheet">
+          <h3 id="sheet-title"></h3>
+          <label>Environment <select id="environment"></select></label>
+          <p id="hint"></p>
+          <ul id="plan"></ul>
+          <div class="end"><p id="warning" aria-live="polite"></p><button type="button" id="import">Import</button></div>
+        </div>
+        <p class="note" id="why"></p>
       </div>
     </section>
 
@@ -227,6 +253,15 @@ make run</code></pre>
         <dt>Anywhere else</dt>
         <dd>Nothing. There's no account and no server. Once an hour the app asks GitHub if there's a newer version, and you can switch that off.</dd>
       </dl>
+    </section>
+
+    <section class="row long" id="install">
+      <h2>INSTALL</h2>
+      <ol class="steps">
+        <li><b>Drag it in.</b> Open the DMG and drag Env Manager into Applications.</li>
+        <li><b>Allow it once.</b> Apple hasn't notarized the app, so macOS may refuse to open it. If it does, go to System Settings, then Privacy &amp; Security, and choose Open Anyway.</li>
+        <li><b>Let it update.</b> When there's a new version, the app shows what changed and installs it when you say so. macOS may then ask for your password, so the new version can read your saved values.</li>
+      </ol>
     </section>
 
     <section class="row missing">
@@ -313,20 +348,107 @@ make run</code></pre>
       updateCount();
     };
 
-    // Once there's a release, DOWNLOAD stops being missing.
+    // The import sheet. guess() and change() follow EnvironmentGuess and ImportPlan in the app.
+    const aliases = { dev: 'development', development: 'development', local: 'development', stage: 'staging', staging: 'staging', prod: 'production', production: 'production' };
+    const files = {
+      'staging.env': ['NODE_ENV=staging\nDATABASE_URL=postgres://demo:changed@localhost/shop\nREDIS_URL=redis://localhost:6379\nSMTP_HOST=',
+        'NODE_ENV says staging, so staging is already chosen. One line would replace a value you saved earlier, and the app says so before you import.'],
+      'server.env': ['NODE_ENV=production\nAPP_ENV=staging\nAPI_URL=https://api.example.com',
+        'Staging servers often run with NODE_ENV=production. The two lines disagree, so the app leaves the choice to you.'],
+      'laptop.env': ['APP_ENV=local\nLOG_LEVEL=debug\nDATABASE_URL=',
+        "It knows local means development. DATABASE_URL came in empty, so the value you already have stays."],
+    };
+    const saved = {
+      production: { NODE_ENV: 'production', DATABASE_URL: 'postgres://demo:live@localhost/shop', SMTP_HOST: 'mail.example.com' },
+      staging: { NODE_ENV: 'staging', DATABASE_URL: 'postgres://demo:old@localhost/shop' },
+      development: { NODE_ENV: 'development', DATABASE_URL: 'postgres://demo:dev@localhost/shop' },
+    };
+    const keys = new Set(['NODE_ENV', 'DATABASE_URL', 'SMTP_HOST']);
+    const picker = $('#environment');
+    const importButton = $('#import');
+    let entries = [];
+    let guessed = '';
+
+    function guess() {
+      const found = new Set(entries.filter(([key]) => ['NODE_ENV', 'APP_ENV', 'ENVIRONMENT'].includes(key)).map(([, value]) => aliases[value.toLowerCase()]).filter(Boolean));
+      return found.size === 1 ? [...found][0] : '';
+    }
+    function change(key, value) {
+      const old = saved[picker.value][key] || '';
+      if (value === old) return !old && !keys.has(key) ? ['New, no value', '#FFB03A'] : ['No change'];
+      if (!value) return ['Empty here, saved value stays'];
+      return old ? ['Changes', '#FFB03A'] : ['New', '#2FA36B'];
+    }
+    function showPlan() {
+      const plan = picker.value ? entries.map(([key, value]) => change(key, value)) : [];
+      $('#plan').replaceChildren(...entries.map(([key], i) => {
+        const item = document.createElement('li');
+        const name = document.createElement('code');
+        name.textContent = key;
+        item.append(name);
+        if (plan[i]) {
+          const label = document.createElement('span');
+          label.textContent = plan[i][0];
+          label.className = plan[i][1] ? 'on' : 'off';
+          if (plan[i][1]) label.style.setProperty('--dot', plan[i][1]);
+          item.append(label);
+        }
+        return item;
+      }));
+      const replaced = plan.filter(([label]) => label === 'Changes').length;
+      $('#hint').textContent = !picker.value ? 'Choose which environment these values belong to.'
+        : picker.value === guessed ? "Suggested from the pasted values. Change it if that's wrong."
+        : `The values will be saved in ${picker.value}.`;
+      $('#warning').textContent = replaced ? `${replaced} saved value${replaced > 1 ? 's' : ''} will change` : '';
+      importButton.disabled = !plan.some(([, dot]) => dot);
+    }
+    function openFile(name) {
+      const [text, why] = files[name];
+      entries = text.split('\n').map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]);
+      guessed = guess();
+      document.querySelectorAll('#files button').forEach((button) => button.setAttribute('aria-pressed', button.textContent === name));
+      $('#text').textContent = text;
+      $('#why').textContent = why;
+      $('#sheet-title').textContent = `Import ${entries.length} Keys`;
+      picker.replaceChildren(...(guessed ? [] : [new Option('Choose…', '')]), ...environments.map((each) => new Option(each, each)));
+      picker.value = guessed;
+      showPlan();
+    }
+    Object.keys(files).forEach((name) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.onclick = () => openFile(name);
+      $('#files').append(button);
+    });
+    picker.onchange = () => {
+      if (picker.value) picker.querySelector('[value=""]')?.remove();
+      showPlan();
+    };
+    importButton.onclick = () => {
+      const environment = picker.value;
+      entries.forEach(([key, value]) => { keys.add(key); if (value) saved[environment][key] = value; });
+      showPlan();
+      $('#warning').textContent = `Saved in ${environment}`;
+    };
+    openFile('staging.env');
+
+    // Point the buttons straight at the newest DMG. If GitHub can't be asked, they open the release page.
     fetch('https://api.github.com/repos/Treposting/env-manager/releases/latest')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((release) => {
+      .then(async (response) => {
+        if (response.status === 404) {
+          document.querySelectorAll('[data-get]').forEach((link) => { link.hidden = true; });
+          $('#offer p').textContent = "The first version isn't published yet. The download button will appear here when it is.";
+          return;
+        }
+        const release = response.ok ? await response.json() : null;
         const dmg = release?.assets.find((asset) => asset.name.endsWith('.dmg'));
         if (!dmg) return;
-        const row = $('#download');
-        const link = document.createElement('a');
-        link.href = dmg.browser_download_url;
-        link.textContent = dmg.name;
-        row.querySelector('.say').replaceChildren(link);
-        row.querySelector('.note').textContent = `${(dmg.size / 1e6).toFixed(1)} MB, for Apple Silicon and Intel, macOS 13 and later. After that it updates itself. Or build it:`;
-        row.classList.remove('missing');
-        updateFilter();
+        document.querySelectorAll('[data-get]').forEach((link) => { link.href = dmg.browser_download_url; });
+        const notes = document.createElement('a');
+        notes.href = release.html_url;
+        notes.textContent = `Version ${release.tag_name.replace(/^v/, '')}`;
+        $('#facts').replaceChildren(notes, `, ${(dmg.size / 1e6).toFixed(1)} MB. For Apple Silicon and Intel, macOS 13 or later.`);
       })
       .catch(() => {});
   </script>

@@ -25,9 +25,9 @@ Version 0.1.0 is built but not released. The first release needs a signing certi
 
 ## Website
 
-`site/` is a single page, published to https://treposting.github.io/env-manager/ by the Website workflow on each push to `main`. It needs **Settings → Pages → Source** set to **GitHub Actions** once. Its DOWNLOAD row turns into a download link by itself after the first release.
+`site/` is a single page, published to https://env-manager.nahid.bd by the Website workflow on each push to `main`. Its Download button links straight to the newest release's DMG, so a release needs no change to the site.
 
-To move it to a custom domain such as `env-manager.nahid.bd`: add a DNS `CNAME` record from that name to `treposting.github.io`, enter the domain under **Settings → Pages**, turn on **Enforce HTTPS**, and update the `og:image` address in `site/index.html`.
+The domain is a DNS `CNAME` record pointing to `treposting.github.io`, set under **Settings → Pages**. If it changes, update the full addresses at the top of `site/index.html`.
 
 ## Develop
 
