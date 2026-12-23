@@ -61,7 +61,7 @@ struct ProjectView: View {
         HStack(spacing: 2) {
             ForEach(project.environments, id: \.self) { name in
                 EnvironmentTab(name: name, isSelected: name == environment,
-                               missing: model.workspace.missingKeys(project: project, environment: name).count) {
+                               missing: page == .values ? missingCount(name) : 0) {
                     chosenEnvironment = name
                 }
                 .contextMenu { environmentActions(name) }
@@ -75,6 +75,11 @@ struct ProjectView: View {
         }
         .padding(4)
         .fixedSize()
+    }
+
+    /// How many keys have no value there. The tabs show it only next to the values it counts.
+    private func missingCount(_ environment: String) -> Int {
+        model.workspace.missingKeys(project: project, environment: environment).count
     }
 
     @ToolbarContentBuilder
