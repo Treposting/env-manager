@@ -39,7 +39,11 @@ extension View {
     @ViewBuilder
     func glassButtonStyle(prominent: Bool = false) -> some View {
         if #available(macOS 26.0, *) {
-            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+            if prominent {
+                buttonStyle(.glassProminent).buttonBorderShape(.capsule)
+            } else {
+                buttonStyle(.glass).buttonBorderShape(.capsule)
+            }
         } else {
             if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
         }

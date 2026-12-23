@@ -34,6 +34,9 @@ enum Demo {
             try workspace.saveKey("DATABASE_URL", values: ["production": url, "staging": url, "development": url], project: id)
             try workspace.saveKey("PAYMENT_KEY", values: ["development": "demo-not-a-real-key"], project: id)
             try workspace.saveKey("SMTP_HOST", values: ["production": "smtp.example.com"], project: id)
+            for key in ["API_URL", "SESSION_SECRET", "STORAGE_BUCKET", "MAPS_KEY", "LOG_LEVEL", "SENTRY_DSN"] {
+                try workspace.saveKey(key, values: ["production": "demo", "staging": "demo", "development": "demo"], project: id)
+            }
             for (label, role) in [("Shop owner", "admin"), ("Regular customer", "customer")] {
                 try workspace.saveLogin(TestLogin(environment: "production", label: label, role: role),
                                         secret: LoginSecret(username: "\(role)@example.com", password: "demo"), project: id)

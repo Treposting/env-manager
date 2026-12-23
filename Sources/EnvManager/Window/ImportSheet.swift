@@ -89,7 +89,8 @@ private struct PlanRow: View {
             HStack {
                 Text(row.entry.key).font(.system(.body, design: .monospaced))
                 Spacer()
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(color)
+                if let color { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true) }
+                Text(label).font(.caption).foregroundStyle(color == nil ? .secondary : .primary)
             }
             if showsValues {
                 if case .replace(let old) = row.change {
@@ -121,11 +122,12 @@ private struct PlanRow: View {
         }
     }
 
-    private var color: Color {
+    /// Marks the rows that change something.
+    private var color: Color? {
         switch row.change {
         case .add: return .green
         case .addEmpty, .replace: return .orange
-        case .same, .keepExisting: return .secondary
+        case .same, .keepExisting: return nil
         }
     }
 }

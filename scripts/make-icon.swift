@@ -1,8 +1,11 @@
-// Draws the app icon: a list of keys and values, with one value still missing.
+// Draws the app icon: KEY=value as an equals sign. The upper bar is the key; the lower one is
+// a hidden value, three dots.
 //
 //   swift scripts/make-icon.swift build/AppIcon.iconset build/AppIcon.icon
 //
-// The .iconset becomes AppIcon.icns (macOS 13–15); the Icon Composer file is for macOS 26+.
+// The .iconset becomes AppIcon.icns (macOS 13–15). The Icon Composer file is for macOS 26+,
+// where the bar and the dots are separate layers of Liquid Glass. site/assets/logo.svg has the
+// same geometry.
 import AppKit
 
 let iconset = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -13,9 +16,26 @@ func color(_ hex: Int) -> NSColor {
             blue: CGFloat(hex & 255) / 255, alpha: 1)
 }
 
-/// `marksOnly` leaves out the tile and scales the marks up: Icon Composer draws its own
-/// background and macOS 26 masks it.
-func render(_ pixels: Int, marksOnly: Bool = false) -> Data {
+/// Coordinates are for a 512-point canvas with y pointing up.
+func drawBar() {
+    color(0xE9F7F1).setFill()
+    NSBezierPath(roundedRect: NSRect(x: 146, y: 274, width: 220, height: 60), xRadius: 30, yRadius: 30).fill()
+}
+
+func drawDots() {
+    color(0xFFB03A).setFill()
+    for x in [146, 226, 306] as [CGFloat] {
+        NSBezierPath(ovalIn: NSRect(x: x, y: 178, width: 60, height: 60)).fill()
+    }
+}
+
+/// The rounded tile older systems expect in the image itself.
+func drawTile() {
+    let tile = NSBezierPath(roundedRect: NSRect(x: 50, y: 50, width: 412, height: 412), xRadius: 92, yRadius: 92)
+    NSGradient(starting: color(0x0C3F3A), ending: color(0x177064))!.draw(in: tile, angle: 90)
+}
+
+func render(_ pixels: Int, scale: CGFloat = 1, _ draw: () -> Void) -> Data {
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -24,54 +44,43 @@ func render(_ pixels: Int, marksOnly: Bool = false) -> Data {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let context = NSGraphicsContext.current!.cgContext
-    let scale = CGFloat(pixels) / 512
-    context.scaleBy(x: scale, y: scale)
-    if marksOnly {
-        context.translateBy(x: 256, y: 256)
-        context.scaleBy(x: 512 / 412, y: 512 / 412)
-        context.translateBy(x: -256, y: -256)
-    } else {
-        color(0x0F3D3E).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 50, y: 50, width: 412, height: 412), xRadius: 92, yRadius: 92).fill()
-    }
-
-    func pill(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat) -> NSBezierPath {
-        NSBezierPath(roundedRect: NSRect(x: x, y: y, width: width, height: 46), xRadius: 23, yRadius: 23)
-    }
-    for y in [327, 233, 139] as [CGFloat] {
-        color(0x7FD1B9).setFill()
-        pill(118, y, 84).fill()
-        if y == 139 {
-            color(0xFFB84D).setStroke()
-            let missing = NSBezierPath(roundedRect: NSRect(x: 235, y: y + 7, width: 152, height: 32), xRadius: 16, yRadius: 16)
-            missing.lineWidth = 14
-            missing.stroke()
-        } else {
-            color(0xF4F1E8).setFill()
-            pill(228, y, 166).fill()
-        }
-    }
+    context.translateBy(x: CGFloat(pixels) / 2, y: CGFloat(pixels) / 2)
+    context.scaleBy(x: CGFloat(pixels) / 512 * scale, y: CGFloat(pixels) / 512 * scale)
+    context.translateBy(x: -256, y: -256)
+    draw()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
 
 try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
 for size in [16, 32, 128, 256, 512] {
-    try render(size).write(to: iconset.appendingPathComponent("icon_\(size)x\(size).png"))
-    try render(size * 2).write(to: iconset.appendingPathComponent("icon_\(size)x\(size)@2x.png"))
+    for scale in [1, 2] {
+        let name = scale == 1 ? "icon_\(size)x\(size).png" : "icon_\(size)x\(size)@2x.png"
+        try render(size * scale) { drawTile(); drawBar(); drawDots() }.write(to: iconset.appendingPathComponent(name))
+    }
 }
 
+// Icon Composer draws the background and macOS masks it, so the marks fill the canvas instead
+// of a 412-point tile.
 let assets = icon.appendingPathComponent("Assets")
 try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-try render(1024, marksOnly: true).write(to: assets.appendingPathComponent("marks.png"))
+try render(1024, scale: 512 / 412, drawBar).write(to: assets.appendingPathComponent("bar.png"))
+try render(1024, scale: 512 / 412, drawDots).write(to: assets.appendingPathComponent("dots.png"))
 let json = """
 {
-  "fill" : { "solid" : "srgb:0.05882,0.23922,0.24314,1.00000" },
+  "fill-specializations" : [
+    { "value" : { "automatic-gradient" : "srgb:0.07843,0.40784,0.36471,1.00000" } },
+    { "appearance" : "dark", "value" : { "automatic-gradient" : "srgb:0.03922,0.16471,0.15294,1.00000" } }
+  ],
   "groups" : [
     {
-      "layers" : [ { "glass" : false, "image-name" : "marks.png", "name" : "Marks" } ],
-      "shadow" : { "kind" : "neutral", "opacity" : 0.3 },
-      "specular" : true
+      "layers" : [
+        { "glass" : true, "image-name" : "dots.png", "name" : "Hidden value" },
+        { "glass" : true, "image-name" : "bar.png", "name" : "Key" }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.4 },
+      "specular" : true,
+      "translucency" : { "enabled" : true, "value" : 0.25 }
     }
   ],
   "supported-platforms" : { "squares" : "shared" }

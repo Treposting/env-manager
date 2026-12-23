@@ -8,11 +8,40 @@ jobs:
       - uses: actions/checkout@v4
       - run: CONFIG=debug ./scripts/build-app.sh
       - run: |
+          cat > mode.swift <<'S'
+          import CoreGraphics
+          import Foundation
+          let d = CGMainDisplayID()
+          let o = [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary
+          let all = CGDisplayCopyAllDisplayModes(d, o) as! [CGDisplayMode]
+          for m in all { print("MODE", m.width, m.height, m.pixelWidth, m.pixelHeight) }
+          let hi = all.filter { $0.pixelWidth == 2 * $0.width && $0.width >= 1024 }.max { $0.width < $1.width }
+          let big = all.max { $0.pixelWidth < $1.pixelWidth }
+          if let m = hi ?? big { print("SET", m.width, m.pixelWidth, CGDisplaySetDisplayMode(d, m, nil).rawValue) }
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 45))
+          S
+          cat > win.swift <<'S'
+          import CoreGraphics
+          import Foundation
+          let w = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+          let mine = w.filter { ($0["kCGWindowOwnerName"] as? String) == "Env Manager" && ($0["kCGWindowLayer"] as? Int) == 0 }
+          print(mine.last?["kCGWindowNumber"] as? Int ?? 0)
+          S
+          swiftc mode.swift -o mode; swiftc win.swift -o win
           [ ${{ matrix.look }} = dark ] && osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
-          defaults read com.apple.universalaccess reduceTransparency || true
-          for S in values logins import key empty; do
+          ./mode & sleep 3
+          for S in values logins import; do
             ENV_MANAGER_DEMO=$S "build/Env Manager.app/Contents/MacOS/EnvManager" & P=$!
-            sleep 6; screencapture -x $S.png; kill $P || echo "NOT RUNNING $S"; sleep 1
-            sips -Z 1500 -s format jpeg -s formatOptions 70 $S.png --out $S.jpg >/dev/null
-            echo "BEGIN $S"; base64 -i $S.jpg -b 200; echo "END $S"
+            sleep 6; ID=$(./win); echo "window $ID"
+            if [ $S = import ]; then screencapture -x $S.png; else screencapture -x -o -l$ID $S.png; fi
+            kill $P || echo "NOT RUNNING $S"; sleep 1
+            sips -g pixelWidth -g pixelHeight $S.png
+            echo "BEGIN $S"; base64 -i $S.png -b 200; echo "END $S"
           done
+          I="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          for r in Default Dark; do
+            "$I" build/AppIcon.icon --export-image --output-file icon-$r.png --platform macOS --rendition $r --width 512 --height 512 --scale 1
+            echo "BEGIN icon$r"; base64 -i icon-$r.png -b 200; echo "END icon$r"
+          done
+          sips -Z 32 build/AppIcon.iconset/icon_32x32.png --out s.png >/dev/null; echo "BEGIN small"; base64 -i build/AppIcon.iconset/icon_32x32.png -b 200; echo "END small"
+          echo "BEGIN flat"; base64 -i build/AppIcon.iconset/icon_256x256.png -b 200; echo "END flat"
