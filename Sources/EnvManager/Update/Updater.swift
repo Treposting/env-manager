@@ -109,6 +109,9 @@ final class Updater: ObservableObject {
                     state = .available
                     if userInitiated {
                         showWindow()
+                        // The notes make the window taller, which would push its buttons off a
+                        // small screen.
+                        runAfter(0.05) { self.window?.centerOnActiveScreen() }
                     } else {
                         // Found in the background: the sidebar and a notification, not a
                         // window popping up in the middle of your work.

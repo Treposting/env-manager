@@ -1,0 +1,65 @@
+name: Temporary checks
+on: push
+jobs:
+  update:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch in a local update server and an automatic click-through
+        run: |
+          python3 - <<'P'
+          p='Sources/EnvManager/Update/Updater.swift'; s=open(p).read()
+          s=s.replace('https://api.github.com/repos/\\(Self.repository)/releases/latest','http://127.0.0.1:8765/latest.json'); assert '8765' in s
+          open(p,'w').write(s)
+          p='Sources/EnvManager/App/EnvManagerApp.swift'; s=open(p).read()
+          s=s.replace('import SwiftUI','import SwiftUI\nimport EnvCore',1).replace('        Updater.shared.startAutomaticChecks()\n','''        Updater.shared.startAutomaticChecks()
+                  let u = Updater.shared
+                  func log(_ t: String) { let f = fopen("/tmp/e2e.log", "a"); fputs("\\\\(u.currentVersion) \\\\(t)\\\\n", f); fclose(f) }
+                  log("launched from \\\\(Bundle.main.bundlePath)")
+                  if u.currentVersion == "0.1.0" { do { try KeychainStorage(service: "e2e").write(Data("fake".utf8)); log("keychain written") } catch { log("keychain \\\\(error)") } }
+                  Task { @MainActor in
+                      try? await Task.sleep(nanoseconds: 3_000_000_000)
+                      u.check(userInitiated: true)
+                      try? await Task.sleep(nanoseconds: 3_000_000_000)
+                      log("state \\\\(u.state)")
+                      try? await Task.sleep(nanoseconds: 4_000_000_000)
+                      guard u.state == .available else { return }
+                      u.install()
+                      try? await Task.sleep(nanoseconds: 6_000_000_000)
+                      log("state \\\\(u.state)")
+                      u.restartToUpdate()
+                      log("after restart \\\\(u.state)")
+                  }
+          '''.replace('\n          ','\n'))
+          assert 'e2e.log' in s
+          open(p,'w').write(s)
+          P
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" Resources/Info.plist
+      - name: Sign and serve
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/s"; mkdir -p "$T/web"; cp -R scripts "$T/"
+          KC="$T/t.keychain-db"; security create-keychain -p "" "$KC"; security unlock-keychain -p "" "$KC"
+          OUT="$(cd "$T" && ./scripts/create-signing-cert.sh "CI One")"
+          security import "$T/env-manager-signing.p12" -k "$KC" -P "$(awk '/CERT_PASSWORD/ {print $2}' <<<"$OUT")" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          export SIGN_IDENTITY="$(security find-identity -p codesigning "$KC" | awk '/CI One/ {print $2; exit}')"
+          ./scripts/build-app.sh
+          cp -R "build/Env Manager.app" /Applications/
+          /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString 0.2.0" Resources/Info.plist
+          ./scripts/build-app.sh
+          ditto -c -k --keepParent "build/Env Manager.app" "$T/web/EnvManager-0.2.0.zip"
+          cat > "$T/web/latest.json" <<J
+          {"tag_name":"v0.2.0","name":"x","body":"### Added\n- **Test change.** It works.","html_url":"https://example.com","assets":[{"name":"EnvManager-0.2.0.dmg","browser_download_url":"http://127.0.0.1:8765/none","size":1},{"name":"EnvManager-0.2.0.zip","browser_download_url":"http://127.0.0.1:8765/EnvManager-0.2.0.zip","size":1}]}
+          J
+          (cd "$T/web" && python3 -m http.server 8765 --bind 127.0.0.1 >"$T/http.log" 2>&1 &)
+          sleep 1; open "/Applications/Env Manager.app"; sleep 8
+          screencapture -x w.png; sips -Z 1300 -s format jpeg -s formatOptions 60 w.png --out w.jpg >/dev/null
+          echo "BEGIN window"; base64 -i w.jpg -b 200; echo "END window"
+          sleep 27
+          sed 's/^/E2E /' /tmp/e2e.log
+          echo "E2E installed $(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "/Applications/Env Manager.app/Contents/Info.plist")"
+          ls /Applications | grep "Env Manager" | sed 's/^/E2E ls /'
+          pgrep -fl EnvManager | sed 's/^/E2E proc /'
+          security dump-keychain -a login.keychain 2>/dev/null | grep -A60 '"e2e"' | grep -iE 'partition|description|cdhash' | sed 's/^/E2E acl /' || true
