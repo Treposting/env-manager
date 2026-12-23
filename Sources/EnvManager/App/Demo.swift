@@ -3,7 +3,7 @@ import EnvCore
 import Foundation
 
 /// Made-up data for screenshots, kept in memory. Debug builds only: start the app with
-/// `ENV_MANAGER_DEMO` set to `values`, `logins`, `import`, `key` or `empty`.
+/// `ENV_MANAGER_DEMO` set to `values`, `logins`, `import`, `key`, `sync`, `password`, `conflicts` or `empty`.
 enum Demo {
     static let screen = ProcessInfo.processInfo.environment["ENV_MANAGER_DEMO"]
 
@@ -13,6 +13,14 @@ enum Demo {
     REDIS_URL=redis://localhost:6379
     SMTP_HOST=
     """
+
+    static let conflicts = [
+        SyncConflict(id: "1", project: "Corner Shop", title: "DATABASE_URL in staging",
+                     mine: "postgres://demo:one@localhost/shop", theirs: "postgres://demo:two@localhost/shop"),
+        SyncConflict(id: "2", project: "Corner Shop", title: "Test login “Shop owner”",
+                     mine: "Shop owner, admin, production, admin@example.com, demo",
+                     theirs: "Shop owner, admin, production, owner@example.com, demo"),
+    ]
 
     private final class Memory: SecretStorage {
         var data: Data?

@@ -2,6 +2,11 @@
 
 The Release workflow copies a version's section into its GitHub release, which the app shows before updating. Write it for the people using the app.
 
+## 0.2.0 — 2026-12-23
+
+### Added
+- **Sync between your Macs.** Choose a folder in iCloud Drive, Dropbox or similar under Settings → Sync. Projects, values and test logins are saved there in one file, encrypted with your own password. If the same value was changed on two Macs, the app asks which one to keep.
+
 ## 0.1.1 — 2026-12-23
 
 ### Fixed

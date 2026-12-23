@@ -204,6 +204,27 @@ public final class Workspace {
         }
     }
 
+    // MARK: - Sync
+
+    /// The key to the sync file, or nil when sync is off.
+    public var syncKey: SyncKey? { vault.syncKey }
+
+    public func setSyncKey(_ key: SyncKey?) throws {
+        try commit { _, vault in vault.syncKey = key }
+    }
+
+    var snapshot: SyncSnapshot { SyncSnapshot(projects: projects, vault: vault) }
+
+    /// Takes over the result of a merge.
+    func replace(with snapshot: SyncSnapshot) throws {
+        try commit { projects, vault in
+            let key = vault.syncKey
+            projects = snapshot.projects
+            vault = snapshot.vault
+            vault.syncKey = key
+        }
+    }
+
     // MARK: - Saving
 
     private func change(_ id: UUID, _ body: (inout Project, inout VaultContents) throws -> Void) throws {

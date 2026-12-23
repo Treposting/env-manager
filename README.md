@@ -1,6 +1,6 @@
 # Env Manager (working name)
 
-A native Mac app for developers that keeps each project's env values and test logins in one place. Everything stays on your Mac: no server, no account.
+A native Mac app for developers that keeps each project's env values and test logins in one place. No server, no account: everything stays on your Mac unless you turn on encrypted sync.
 
 ## What it does
 
@@ -10,12 +10,15 @@ A native Mac app for developers that keeps each project's env values and test lo
 - Marks and counts keys that have no value
 - Copy or export an environment as a `.env` file
 - Test logins per project and environment: email or username, password and role, each with one-click copy
+- Keeps several Macs in step through a folder you choose, such as one in iCloud Drive or Dropbox
 - Updates itself from GitHub Releases, the same way Marquee does
 
 ## Where things are kept
 
 - Env values, usernames and passwords: one item in your macOS Keychain
 - Project, environment and key names, and the labels and roles of test logins: `~/Library/Application Support/Env Manager/projects.json`
+
+With sync on, everything above is also in `Env Manager Sync.envsync` in your chosen folder and in up to 30 earlier copies in `~/Library/Application Support/Env Manager/Sync`. All of them are encrypted with AES-256-GCM, using a key made from your password (PBKDF2-HMAC-SHA256, 600,000 rounds). The key is in the Keychain. The password isn't saved anywhere, so nobody can recover it.
 
 The only network request is the update check to GitHub. It sends the app's version and nothing about your projects. You can turn it off in Settings.
 

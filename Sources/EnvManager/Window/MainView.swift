@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MainView: View {
     @ObservedObject var model: AppModel
+    @State private var isResolving = false
 
     var body: some View {
         content
@@ -10,6 +11,10 @@ struct MainView: View {
             // After the window is up, so a Keychain prompt appears over it.
             .task { if model.phase == .loading { model.load() } }
             .sheet(item: $model.namePrompt) { NamePromptView(prompt: $0) }
+            .sheet(isPresented: $isResolving) { ConflictSheet() }
+            #if DEBUG
+            .onAppear { if Demo.screen == "conflicts" { isResolving = true } }
+            #endif
             .sheet(item: $model.pendingImport) { ImportSheet(model: model, pending: $0) }
             .alert("Something went wrong", isPresented: isPresent($model.problem)) {
                 Button("OK") {}
@@ -36,7 +41,7 @@ struct MainView: View {
             }
         case .ready:
             NavigationSplitView {
-                Sidebar(model: model)
+                Sidebar(model: model) { isResolving = true }
                     .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 320)
             } detail: {
                 if let project = model.selectedProject {
@@ -58,7 +63,9 @@ struct MainView: View {
 
 private struct Sidebar: View {
     @ObservedObject var model: AppModel
+    let resolveConflicts: () -> Void
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var sync = SyncModel.shared
 
     var body: some View {
         List(selection: $model.selection) {
@@ -81,6 +88,15 @@ private struct Sidebar: View {
                               systemImage: "arrow.down.circle.fill")
                     }
                     .glassButtonStyle(prominent: true)
+                }
+                if !sync.conflicts.isEmpty {
+                    Button(action: resolveConflicts) {
+                        WarningLabel(text: sync.conflicts.count == 1 ? "1 change to choose" : "\(sync.conflicts.count) changes to choose")
+                    }
+                    .glassButtonStyle()
+                } else if let problem = sync.problem {
+                    Button { model.problem = problem } label: { WarningLabel(text: "Not syncing") }
+                        .glassButtonStyle()
                 }
                 Button { model.newProject() } label: { Label("New Project", systemImage: "plus") }
                     .glassButtonStyle()
