@@ -14,6 +14,8 @@ public struct LoginSecret: Codable, Equatable {
 public struct VaultContents: Codable, Equatable {
     private var values: [String: [String: [String: String]]] = [:]
     private var logins: [String: LoginSecret] = [:]
+    /// Opens the sync file. It stays on this Mac: `SyncSnapshot` leaves it out.
+    var syncKey: SyncKey?
 
     public init() {}
 

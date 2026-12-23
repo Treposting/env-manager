@@ -53,6 +53,11 @@ final class WorkspaceTests: XCTestCase {
         for secret in ["fake-value-1", "fake-user", "fake-pass"] { XCTAssertFalse(saved.contains(secret)) }
     }
 
+    func testOpensAVaultFromBeforeSync() throws {
+        secrets.data = Data(#"{"values":{},"logins":{}}"#.utf8)
+        XCTAssertNil(try open().syncKey)
+    }
+
     func testUnreadableSecretsAreNeverOverwritten() throws {
         try open().addProject(name: "Shop")
         secrets.data = Data("damaged".utf8)
