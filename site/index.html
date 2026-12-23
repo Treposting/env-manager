@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Env Manager: env values and test logins for Mac developers</title>
+  <meta name="description" content="A Mac app that keeps each project's env values and test logins in your Keychain, and shows which ones are missing in each environment.">
+  <meta property="og:title" content="Env Manager">
+  <meta property="og:description" content="Find the missing env value before your deploy does. A native Mac app that keeps everything on your Mac.">
+  <!-- Social sites need full addresses here: change this one when the custom domain is set up. -->
+  <meta property="og:image" content="https://treposting.github.io/env-manager/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0F4A44">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/hyperlegible.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: "Hyperlegible"; src: url(assets/hyperlegible.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+    @font-face { font-family: "Hyperlegible Mono"; src: url(assets/hyperlegible-mono.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+
+    :root {
+      --spruce: #0F4A44;      /* the icon's tile */
+      --spruce-line: #2F6B63;
+      --mint: #E9F7F1;        /* the key bar */
+      --mint-soft: #B5D6CB;
+      --marigold: #FFB03A;    /* the hidden value */
+      --page: #FFFFFF;
+      --ink: #10302C;
+      --soft: #4C6863;
+      --line: #D3E2DC;
+      --link: #0F6B5F;
+      --mono: "Hyperlegible Mono", ui-monospace, Menlo, monospace;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #0B2320; --ink: #E9F7F1; --soft: #A3C2B9; --line: #24453F; --link: #8FDCC8; color-scheme: dark; }
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { background: var(--page); color: var(--ink); font: 400 18px/1.6 "Hyperlegible", system-ui, sans-serif; }
+    .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+    h1, h2 { font-weight: 750; letter-spacing: -.022em; text-wrap: balance; }
+    h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.1; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    code { font-family: var(--mono); font-size: .95em; overflow-wrap: anywhere; }
+    img { display: block; max-width: 100%; height: auto; }
+    button { font: inherit; }
+    :focus-visible { outline: 3px solid var(--marigold); outline-offset: 3px; border-radius: 8px; }
+
+    /* Hero */
+    .hero { background: var(--spruce); color: var(--mint); padding-bottom: 72px; }
+    .hero a { color: inherit; }
+    .top { display: flex; align-items: center; gap: 12px; padding-block: 22px; font-weight: 700; }
+    .top img { width: 34px; border-radius: 8px; box-shadow: 0 0 0 1.5px var(--spruce-line); }
+    .top a { margin-left: auto; font-weight: 500; }
+    .pitch { display: grid; grid-template-columns: 7fr 5fr; gap: 28px 64px; align-items: end; padding-block: 56px 60px; }
+    h1 { font-size: clamp(40px, 6.2vw, 74px); line-height: 1.02; }
+    .pitch p { color: var(--mint-soft); text-wrap: pretty; }
+    .hero .get { display: inline-block; margin-top: 22px; padding: 12px 24px; border-radius: 99px; background: var(--marigold); color: #10302C; font-weight: 700; text-decoration: none; }
+    .hero .get:hover { background: #FFC469; }
+    .hero .get:focus-visible, .grid button:focus-visible { outline-color: var(--mint); border-radius: 99px; }
+
+    /* The grid of keys and environments: the page's one big moment. */
+    .grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .grid th { text-align: left; font-weight: 500; }
+    .grid thead th { padding-bottom: 14px; color: var(--mint-soft); }
+    .grid col.key { width: 40%; }
+    .grid tbody th { font: 500 clamp(18px, 2.3vw, 27px)/1.2 var(--mono); overflow-wrap: anywhere; }
+    .grid tbody tr { border-top: 1px solid var(--spruce-line); }
+    .grid tbody tr:last-child { border-bottom: 1px solid var(--spruce-line); }
+    .grid tbody th, .grid td { height: 68px; }
+    .dots { display: flex; gap: 7px; }
+    .dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--mint); }
+    .grid button { cursor: pointer; border: 0; background: none; color: var(--marigold); padding: 8px 16px; margin-left: -16px; border-radius: 99px; box-shadow: inset 0 0 0 2px var(--marigold); font-weight: 600; }
+    .grid button:hover { background: var(--marigold); color: #10302C; }
+    .filled i { background: var(--marigold); animation: pop .3s backwards; }
+    .filled i:nth-child(2) { animation-delay: .08s; }
+    .filled i:nth-child(3) { animation-delay: .16s; }
+    @keyframes pop { from { transform: scale(0); } }
+    @media (prefers-reduced-motion: reduce) { .filled i { animation: none; } }
+    .under { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 24px; }
+    .under button { cursor: pointer; border: 0; border-radius: 99px; padding: 10px 20px; background: var(--mint); color: #10302C; font-weight: 600; }
+    .under button:disabled { opacity: .5; cursor: default; }
+    .under p { color: var(--mint-soft); }
+    .under strong { color: var(--mint); }
+
+    /* The rest is quiet. */
+    .app { padding-block: 96px 40px; }
+    .app p, .pair p, .kept > p, .build p { color: var(--soft); max-width: 34em; margin-top: 14px; text-wrap: pretty; }
+    .shot { margin-top: 44px; }
+    .shot img { width: 960px; margin-inline: auto; filter: drop-shadow(0 18px 40px rgb(8 40 36 / .28)); }
+    .pair { display: grid; grid-template-columns: 4fr 6fr; gap: 64px; align-items: center; padding-block: 72px; }
+    .pair img { filter: drop-shadow(0 14px 30px rgb(8 40 36 / .25)); }
+    .flip { grid-template-columns: 6fr 4fr; }
+    .flip > :first-child { order: 2; }
+    .kept { padding-block: 72px; }
+    dl { margin-top: 32px; border-top: 1px solid var(--line); }
+    dl div { display: grid; grid-template-columns: 4fr 6fr; gap: 4px 64px; padding-block: 20px; border-bottom: 1px solid var(--line); }
+    dt { font-weight: 700; }
+    dd { color: var(--soft); }
+    .build { padding-block: 72px 96px; }
+    pre { margin-top: 26px; padding: 22px 26px; border-radius: 18px; background: var(--spruce); color: var(--mint); font: 400 16px/1.8 var(--mono); overflow-x: auto; }
+    footer { border-top: 1px solid var(--line); padding-block: 28px 44px; color: var(--soft); font-size: 16px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+    footer p { margin-right: auto; }
+
+    @media (max-width: 760px) {
+      .pitch, .pair, .flip { grid-template-columns: 1fr; }
+      .pitch { padding-block: 32px 44px; }
+      .pair { gap: 32px; padding-block: 48px; }
+      .flip > :first-child { order: 0; }
+      .app { padding-top: 64px; }
+      dl div { grid-template-columns: 1fr; }
+      /* Each key gets its own line, above its three environments. */
+      .grid, .grid thead, .grid tbody { display: block; }
+      .grid colgroup, .grid thead th:first-child { display: none; }
+      .grid tr { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; }
+      .grid thead th { font-size: 16px; padding-bottom: 10px; }
+      .grid tbody th { grid-column: 1 / -1; height: auto; padding-top: 14px; }
+      .grid td { height: 58px; display: flex; align-items: center; }
+      .grid button { margin-left: 0; padding: 6px 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="top">
+        <img src="assets/logo.svg" alt="" width="34" height="34">
+        <span>Env Manager</span>
+        <a href="https://github.com/Treposting/env-manager">GitHub</a>
+      </div>
+      <div class="pitch">
+        <h1>Find the missing env value before your deploy does.</h1>
+        <div>
+          <p>Env Manager is a Mac app that keeps each project's env values and test logins in your Keychain. Add a key once and it shows up in every environment, empty until you fill it in.</p>
+          <a class="get" id="get" href="#build">Build it from source</a>
+        </div>
+      </div>
+
+      <table class="grid" id="grid">
+        <caption hidden>A project's keys and whether each environment has a value</caption>
+        <colgroup><col class="key"><col><col><col></colgroup>
+        <thead><tr><th scope="col">Key</th><th scope="col">production</th><th scope="col">staging</th><th scope="col">development</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="under">
+        <button type="button" id="add">Add a key</button>
+        <p aria-live="polite" id="count"></p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="app wrap">
+      <h2>One window for every project</h2>
+      <p>Values stay hidden until you ask to see one. Copy a single value, or the whole environment as a <code>.env</code>. Copied secrets are marked so clipboard managers know not to keep them.</p>
+      <picture class="shot" style="display:block">
+        <source srcset="assets/values-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="assets/values-light.webp" width="960" height="620" alt="The Env Manager window: a list of projects, tabs for production, staging and development with a count of missing values, and a list of keys with hidden values.">
+      </picture>
+    </section>
+
+    <section class="pair wrap">
+      <div>
+        <h2>Paste the whole file</h2>
+        <p>Paste a <code>.env</code> or drop it on the window. The app splits it into keys, suggests which environment it belongs to, and shows which saved values would change. Nothing is saved until you say so.</p>
+      </div>
+      <picture>
+        <source srcset="assets/import-dark.webp" media="(prefers-color-scheme: dark)">
+        <img loading="lazy" src="assets/import-light.webp" width="580" height="470" alt="The import sheet: staging is suggested, one key is new, one changes and two stay the same.">
+      </picture>
+    </section>
+
+    <section class="pair flip wrap">
+      <div>
+        <h2>Test logins, next to the project they're for</h2>
+        <p>Keep the shop owner, the customer and the locked-out user for each environment. Copy a username or password with one click.</p>
+      </div>
+      <picture>
+        <source srcset="assets/logins-dark.webp" media="(prefers-color-scheme: dark)">
+        <img loading="lazy" src="assets/logins-light.webp" width="960" height="620" alt="The test logins page: a shop owner and a regular customer, each with a username and a hidden password.">
+      </picture>
+    </section>
+
+    <section class="kept wrap">
+      <h2>What's kept, and where</h2>
+      <p>There's no server and no account. This is everything the app stores or sends.</p>
+      <dl>
+        <div><dt>Env values, test usernames and passwords</dt><dd>Your macOS Keychain</dd></div>
+        <div><dt>Names of projects, environments and keys, and the labels on test logins</dt><dd>A file on your Mac: <code>~/Library/Application Support/Env Manager/projects.json</code></dd></div>
+        <div><dt>Update check</dt><dd>Asks GitHub whether there's a newer version. It sends the app's version number and nothing from your projects. You can turn it off.</dd></div>
+      </dl>
+    </section>
+
+    <section class="build wrap" id="build">
+      <h2>Build it on your Mac</h2>
+      <p>You need Xcode 26. The app runs on macOS 13 or later, on Apple Silicon and Intel.</p>
+      <pre tabindex="0"><code>git clone https://github.com/Treposting/env-manager
+cd env-manager
+make run</code></pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Made by <a href="https://github.com/0nahid">Nahid Hassan Bulbul</a></p>
+      <a href="https://github.com/Treposting/env-manager/issues">Report a problem</a>
+      <a href="https://treposting.github.io/marquee/">Marquee, for screenshots</a>
+    </div>
+  </footer>
+
+  <script>
+    const environments = ['production', 'staging', 'development'];
+    const body = document.querySelector('#grid tbody');
+    const count = document.querySelector('#count');
+    const add = document.querySelector('#add');
+    const extra = ['REDIS_URL', 'WEBHOOK_SECRET', 'SENTRY_DSN'];
+
+    function dots(cell, filled) {
+      cell.innerHTML = `<span class="dots${filled ? ' filled' : ''}" role="img" aria-label="Has a value"><i></i><i></i><i></i></span>`;
+    }
+    function addRow(key, has) {
+      const row = body.insertRow();
+      row.innerHTML = `<th scope="row">${key}</th>`;
+      environments.forEach((name, i) => {
+        const cell = row.insertCell();
+        if (has[i]) return dots(cell);
+        const fill = document.createElement('button');
+        fill.type = 'button';
+        fill.textContent = 'Missing';
+        fill.setAttribute('aria-label', `${key} is missing in ${name}. Fill it in`);
+        fill.onclick = () => {
+          const all = [...body.querySelectorAll('button')];
+          const next = all[all.indexOf(fill) + 1] || all[0];
+          dots(cell, true);
+          update();
+          (next && next !== fill ? next : add).focus({ preventScroll: true });
+        };
+        cell.append(fill);
+      });
+    }
+    function update() {
+      const missing = body.querySelectorAll('button').length;
+      count.innerHTML = missing
+        ? `<strong>${missing} ${missing === 1 ? 'value' : 'values'} missing.</strong> Click one to fill it in.`
+        : '<strong>Nothing missing.</strong> Ready to deploy.';
+    }
+    addRow('DATABASE_URL', [1, 1, 1]);
+    addRow('PAYMENT_KEY', [0, 1, 1]);
+    addRow('SMTP_HOST', [1, 0, 0]);
+    addRow('SESSION_SECRET', [1, 1, 1]);
+    update();
+    add.onclick = () => {
+      addRow(extra.shift(), [0, 0, 0]);
+      if (!extra.length) add.disabled = true;
+      update();
+    };
+
+    // Turns into a download button by itself once there's a release.
+    fetch('https://api.github.com/repos/Treposting/env-manager/releases/latest')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((release) => {
+        const dmg = release?.assets.find((asset) => asset.name.endsWith('.dmg'));
+        if (!dmg) return;
+        const get = document.querySelector('#get');
+        get.href = dmg.browser_download_url;
+        get.textContent = `Download ${release.tag_name.replace('v', '')} for Mac`;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

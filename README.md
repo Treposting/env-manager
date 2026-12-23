@@ -21,7 +21,13 @@ The only network request is the update check to GitHub. It sends the app's versi
 
 ## Status
 
-Version 0.1.0 is built but not released. Updates need a public release and a signing certificate; see [docs/RELEASING.md](docs/RELEASING.md).
+Version 0.1.0 is built but not released. The first release needs a signing certificate; see [docs/RELEASING.md](docs/RELEASING.md).
+
+## Website
+
+`site/` is a single page, published to https://treposting.github.io/env-manager/ by the Website workflow on each push to `main`. It needs **Settings → Pages → Source** set to **GitHub Actions** once. Its download button appears by itself after the first release.
+
+To move it to a custom domain such as `env-manager.nahid.bd`: add a DNS `CNAME` record from that name to `treposting.github.io`, enter the domain under **Settings → Pages**, turn on **Enforce HTTPS**, and update the `og:image` address in `site/index.html`.
 
 ## Develop
 

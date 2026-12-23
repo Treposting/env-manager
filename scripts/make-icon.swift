@@ -19,13 +19,13 @@ func color(_ hex: Int) -> NSColor {
 /// Coordinates are for a 512-point canvas with y pointing up.
 func drawBar() {
     color(0xE9F7F1).setFill()
-    NSBezierPath(roundedRect: NSRect(x: 146, y: 274, width: 220, height: 60), xRadius: 30, yRadius: 30).fill()
+    NSBezierPath(roundedRect: NSRect(x: 124, y: 276, width: 264, height: 72), xRadius: 36, yRadius: 36).fill()
 }
 
 func drawDots() {
     color(0xFFB03A).setFill()
-    for x in [146, 226, 306] as [CGFloat] {
-        NSBezierPath(ovalIn: NSRect(x: x, y: 178, width: 60, height: 60)).fill()
+    for x in [124, 220, 316] as [CGFloat] {
+        NSBezierPath(ovalIn: NSRect(x: x, y: 164, width: 72, height: 72)).fill()
     }
 }
 

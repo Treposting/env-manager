@@ -4,7 +4,7 @@ Installed copies look at this repository's latest GitHub Release every hour, the
 
 ## Before the first release
 
-1. **Releases must be public.** The app reads them without signing in, so while this repository is private it can't find any. Make the repository public, or publish releases to a separate public one and change `Updater.repository` and the workflow to match. Never put a GitHub token in the app.
+1. **Keep this repository public.** The app reads its releases without signing in, so it can't update from a private repository. Never put a GitHub token in the app.
 2. **Create the signing certificate.** On your Mac, run:
 
    ```sh

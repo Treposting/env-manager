@@ -19,11 +19,12 @@ Native macOS app that manages env values and test logins per project. See README
 
 - `Sources/EnvCore`: logic without UI. `Workspace` makes every change and saves names and values together.
 - `Sources/EnvManager`: the SwiftUI app. `Update/` is ported from Marquee's updater.
+- `site/`: the website, one HTML file. Update it when a user-facing feature changes. `site/assets/logo.svg` and `scripts/make-icon.swift` share their geometry.
 - Releasing and signing: docs/RELEASING.md. Never change the signing certificate or bundle ID.
 
 ## Next
 
-1. First release: public releases and signing secrets (docs/RELEASING.md)
+1. First release: signing secrets (docs/RELEASING.md)
 2. Later: iCloud sync, warning before a secret is committed to Git, Windows
 
 ## Conventions
