@@ -73,6 +73,11 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          # A copied name easily picks up a space or line break at either end.
+          CERT_NAME="$(printf '%s' "$CERT_NAME" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          if [[ -z "$CERT_NAME" ]]; then
+            echo "::error::MACOS_SIGNING_IDENTITY is empty."; exit 1
+          fi
           # A self-signed identity isn't trusted, so codesign can't find it by name. Use its hash.
           HASH="$(security find-identity -p codesigning "$KEYCHAIN" | awk -v n="\"$CERT_NAME\"" 'index($0, n) {print $2; exit}')"
           if [[ -z "$HASH" ]]; then
