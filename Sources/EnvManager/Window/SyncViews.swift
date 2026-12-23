@@ -207,9 +207,10 @@ struct ConflictSheet: View {
     }
 
     private func value(_ title: String, _ text: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
-            SecretText(text: text, isRevealed: true)
+            // In full: a shortened value could hide the part that differs.
+            Text(text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
         }
         .font(.caption)
     }

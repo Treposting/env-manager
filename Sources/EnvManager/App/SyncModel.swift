@@ -4,7 +4,7 @@ import EnvCore
 /// Runs sync: soon after a change, when the app comes to the front, and every minute.
 @MainActor
 final class SyncModel: ObservableObject {
-    static let shared = SyncModel(app: .shared)
+    static let shared = SyncModel(app: .shared, copies: AppModel.folder.appendingPathComponent("Sync", isDirectory: true))
 
     enum Status: Equatable {
         case waiting, syncing
@@ -17,7 +17,7 @@ final class SyncModel: ObservableObject {
     @Published private(set) var conflicts: [SyncConflict] = []
     @Published private(set) var folder = Preferences.syncFolder
     private let app: AppModel
-    private let copies = AppModel.folder.appendingPathComponent("Sync", isDirectory: true)
+    private let copies: URL
     /// Nothing is merged under an open sheet, so give the one that asked for a sync time to close.
     private static let sheetClosing = 0.6
     private var isRunning = false
@@ -27,8 +27,9 @@ final class SyncModel: ObservableObject {
     private var delay: Task<Void, Never>?
     private var timer: Timer?
 
-    private init(app: AppModel) {
+    init(app: AppModel, copies: URL) {
         self.app = app
+        self.copies = copies
         #if DEBUG
         if Demo.screen == "sync" || Demo.screen == "conflicts" {
             folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Env")
@@ -36,6 +37,7 @@ final class SyncModel: ObservableObject {
             if Demo.screen == "conflicts" { conflicts = Demo.conflicts }
         }
         #endif
+        app.onChange = { [weak self] in self?.changed() }
     }
 
     var isOn: Bool { folder != nil }
@@ -53,7 +55,6 @@ final class SyncModel: ObservableObject {
         #if DEBUG
         guard Demo.screen == nil else { return }
         #endif
-        app.onChange = { [weak self] in self?.changed() }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in SyncModel.shared.syncNow() }
         }
@@ -165,7 +166,7 @@ final class SyncModel: ObservableObject {
     }
 
     private static var isSheetOpen: Bool {
-        NSApp.modalWindow != nil || NSApp.windows.contains { $0.attachedSheet != nil }
+        NSApplication.shared.modalWindow != nil || NSApplication.shared.windows.contains { $0.attachedSheet != nil }
     }
 
     // MARK: - Quitting
