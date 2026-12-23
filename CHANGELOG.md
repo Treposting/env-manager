@@ -1,0 +1,14 @@
+# Changelog
+
+The Release workflow copies a version's section into its GitHub release, which the app shows before updating. Write it for the people using the app.
+
+## 0.1.0 — 2026-12-23
+
+First version.
+
+### Added
+- **Projects and environments.** Add a key once and it appears in every environment, ready to fill in. Keys without a value are counted and marked.
+- **Import.** Paste or drop a `.env`. The app suggests the environment and shows which saved values would change.
+- **Export.** Copy an environment as `.env` text or save it as a file.
+- **Test logins.** Keep the username, password and role of each test account, with one-click copy.
+- **Updates.** The app checks for a new version and installs it when you choose to.

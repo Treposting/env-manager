@@ -1,0 +1,16 @@
+name: Temporary screenshots
+on: push
+jobs:
+  shots:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: CONFIG=debug ./scripts/build-app.sh
+      - run: |
+          for S in values logins import key empty; do
+            ENV_MANAGER_DEMO=$S "build/Env Manager.app/Contents/MacOS/EnvManager" & P=$!
+            sleep 7; screencapture -x $S.png; kill $P || echo "NOT RUNNING $S"; sleep 1
+            sips -Z 1500 -s format jpeg -s formatOptions 60 $S.png --out $S.jpg >/dev/null
+            echo "BEGIN $S"; base64 -i $S.jpg -b 200; echo "END $S"
+          done
+          sips -Z 256 build/AppIcon.iconset/icon_256x256.png --out icon.png >/dev/null; echo "BEGIN icon"; base64 -i icon.png -b 200; echo "END icon"

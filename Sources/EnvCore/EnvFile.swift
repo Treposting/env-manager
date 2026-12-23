@@ -47,7 +47,7 @@ public enum EnvFile {
         entries.map { "\($0.key)=\(quoted($0.value))\n" }.joined()
     }
 
-    static func isValidKey(_ key: String) -> Bool {
+    public static func isValidKey(_ key: String) -> Bool {
         key.range(of: "^[A-Za-z_][A-Za-z0-9_.]*$", options: .regularExpression) != nil
     }
 
