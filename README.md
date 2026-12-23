@@ -19,9 +19,9 @@ A native Mac app for developers that keeps each project's env values and test lo
 
 The only network request is the update check to GitHub. It sends the app's version and nothing about your projects. You can turn it off in Settings.
 
-## Status
+## Download
 
-Version 0.1.0 is built but not released. The first release needs a signing certificate; see [docs/RELEASING.md](docs/RELEASING.md).
+Get the newest DMG from https://env-manager.nahid.bd or the [releases page](https://github.com/Treposting/env-manager/releases/latest). To publish a new version, see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Website
 

@@ -24,8 +24,7 @@ Native macOS app that manages env values and test logins per project. See README
 
 ## Next
 
-1. First release: signing secrets (docs/RELEASING.md)
-2. Later: iCloud sync, warning before a secret is committed to Git, Windows
+- Later: iCloud sync, warning before a secret is committed to Git, Windows
 
 ## Conventions
 
