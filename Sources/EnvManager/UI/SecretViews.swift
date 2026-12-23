@@ -88,6 +88,7 @@ struct SecretField: View {
                 SecretText(text: text, isRevealed: false)
                 Spacer()
                 Button("Show and Edit") { isHidden = false }
+                    .glassButtonStyle()
                     .accessibilityLabel("Show and edit \(name)")
             } else {
                 TextField(name, text: $text, prompt: Text("No value"), axis: .vertical)

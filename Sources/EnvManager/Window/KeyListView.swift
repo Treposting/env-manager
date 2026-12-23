@@ -2,10 +2,11 @@ import EnvCore
 import SwiftUI
 
 /// The keys of a project with their values in one environment.
-struct KeyListView: View {
+struct KeyListView<Tabs: View>: View {
     @ObservedObject var model: AppModel
     let project: Project
     let environment: String
+    @ViewBuilder let tabs: Tabs
     @State private var search = ""
     @State private var onlyMissing = false
     @State private var editor: KeyEditor.Target?
@@ -13,7 +14,7 @@ struct KeyListView: View {
     var body: some View {
         let values = model.workspace.values(project: project.id, environment: environment)
         let missing = project.missingKeys(in: values)
-        VStack(spacing: 0) {
+        Group {
             if project.keys.isEmpty {
                 EmptyState(symbol: "key", title: "No keys yet",
                            message: "Copy a .env file's contents and paste them here, or drop the file on this window.") {
@@ -21,8 +22,18 @@ struct KeyListView: View {
                     Button("Paste .env") { model.importFromClipboard() }
                 }
             } else {
-                bar(missing: missing.count)
                 list(values: values, missing: missing)
+                    .searchable(text: $search, prompt: "Search keys")
+            }
+        }
+        .floatingBar {
+            tabs
+            Spacer(minLength: 0)
+            if !missing.isEmpty || onlyMissing { missingFilter(missing.count) }
+            if !project.keys.isEmpty {
+                Button { editor = .new } label: { Label("Add Key", systemImage: "plus") }
+                    .glassButtonStyle()
+                    .fixedSize()
             }
         }
         .sheet(item: $editor) { KeyEditor(model: model, project: project, target: $0) }
@@ -32,24 +43,13 @@ struct KeyListView: View {
         #endif
     }
 
-    private func bar(missing: Int) -> some View {
-        HStack(spacing: 12) {
-            TextField("Search keys", text: $search)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 240)
-            if missing > 0 || onlyMissing {
-                Toggle(isOn: $onlyMissing) {
-                    Label("\(missing) without a value", systemImage: "exclamationmark.triangle.fill")
-                }
-                .toggleStyle(.button)
-                .tint(.orange)
-                .help("Show only keys without a value in \(environment)")
-            }
-            Spacer()
-            Button { editor = .new } label: { Label("Add Key", systemImage: "plus") }
+    private func missingFilter(_ count: Int) -> some View {
+        Button { onlyMissing.toggle() } label: {
+            if onlyMissing { Text("Show all") } else { WarningLabel(text: "\(count) missing") }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .glassButtonStyle()
+        .fixedSize()
+        .help(onlyMissing ? "Show every key" : "Show only keys without a value in \(environment)")
     }
 
     private func list(values: [String: String], missing: [String]) -> some View {
@@ -116,11 +116,8 @@ private struct KeyRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Group {
                 if value.isEmpty {
-                    Button(action: edit) {
-                        Label("Add a value", systemImage: "exclamationmark.triangle.fill")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.orange)
+                    Button(action: edit) { WarningLabel(text: "Add a value") }
+                        .buttonStyle(.plain)
                 } else {
                     SecretText(text: value, isRevealed: isRevealed)
                 }

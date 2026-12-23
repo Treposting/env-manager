@@ -29,3 +29,5 @@ Native macOS app that manages env values and test logins per project. See README
 ## Conventions
 
 Swift 5 language mode, macOS 13+, no third-party dependencies. Matches Treposting/marquee.
+
+UI follows the current macOS Liquid Glass design: floating controls go on glass through `UI/Surface.swift` (with fallbacks before macOS 26), lists and fields stay plain, and glass is never put on glass.

@@ -83,7 +83,7 @@ private struct Sidebar: View {
                     .glassButtonStyle(prominent: true)
                 }
                 Button { model.newProject() } label: { Label("New Project", systemImage: "plus") }
-                    .buttonStyle(.borderless)
+                    .glassButtonStyle()
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

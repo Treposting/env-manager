@@ -2,27 +2,22 @@ import EnvCore
 import SwiftUI
 
 /// The test accounts of one environment.
-struct LoginListView: View {
+struct LoginListView<Tabs: View>: View {
     @ObservedObject var model: AppModel
     let project: Project
     let environment: String
+    @ViewBuilder let tabs: Tabs
     @State private var editing: TestLogin?
 
     var body: some View {
         let logins = project.logins(in: environment)
-        VStack(spacing: 0) {
+        Group {
             if logins.isEmpty {
                 EmptyState(symbol: "person.crop.circle", title: "No test logins in \(environment)",
                            message: "Keep the accounts you test with here, each with its username, password and role.") {
                     Button("Add Login…") { add() }
                 }
             } else {
-                HStack {
-                    Spacer()
-                    Button { add() } label: { Label("Add Login", systemImage: "plus") }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
                 List(logins) { login in
                     LoginRow(login: login, secret: model.workspace.login(login.id)) { editing = login }
                         .contextMenu {
@@ -31,6 +26,15 @@ struct LoginListView: View {
                         }
                 }
                 .listStyle(.inset)
+            }
+        }
+        .floatingBar {
+            tabs
+            Spacer(minLength: 0)
+            if !logins.isEmpty {
+                Button { add() } label: { Label("Add Login", systemImage: "plus") }
+                    .glassButtonStyle()
+                    .fixedSize()
             }
         }
         .sheet(item: $editing) { LoginEditor(model: model, project: project, login: $0) }

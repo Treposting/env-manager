@@ -59,11 +59,19 @@ struct SheetButtons: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(button, action: save).keyboardShortcut(.defaultAction).disabled(isDisabled)
+            GlassGroup {
+                HStack {
+                    Spacer()
+                    Button("Cancel", role: .cancel) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .glassButtonStyle()
+                    Button(button, action: save)
+                        .keyboardShortcut(.defaultAction)
+                        .glassButtonStyle(prominent: true)
+                        .disabled(isDisabled)
+                }
             }
+            .controlSize(.large)
         }
     }
 }

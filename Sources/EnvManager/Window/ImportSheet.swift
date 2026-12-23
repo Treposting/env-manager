@@ -42,16 +42,16 @@ struct ImportSheet: View {
                     }
                 }
             }
-            .listStyle(.bordered)
+            .listStyle(.inset)
             .frame(height: 260)
+            .clipShape(Surface.tile)
+            .overlay(Surface.tile.strokeBorder(Color.primary.opacity(0.08)))
 
             HStack {
                 Toggle("Show values", isOn: $showsValues).disabled(plan == nil)
                 Spacer()
                 if let count = plan?.replacedCount, count > 0 {
-                    Label(count == 1 ? "1 saved value will change" : "\(count) saved values will change",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    WarningLabel(text: count == 1 ? "1 saved value will change" : "\(count) saved values will change")
                 }
             }
             SheetButtons(problem: problem, button: "Import", isDisabled: plan?.changesAnything != true, save: save)

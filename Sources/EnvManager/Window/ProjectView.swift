@@ -18,23 +18,12 @@ struct ProjectView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                environmentTabs
-                Picker("Show", selection: $page) {
-                    Text("Values").tag(Page.values)
-                    Text("Test Logins").tag(Page.logins)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            Divider()
+        Group {
             switch page {
-            case .values: KeyListView(model: model, project: project, environment: environment)
-            case .logins: LoginListView(model: model, project: project, environment: environment)
+            case .values:
+                KeyListView(model: model, project: project, environment: environment) { environmentTabs }
+            case .logins:
+                LoginListView(model: model, project: project, environment: environment) { environmentTabs }
             }
         }
         .navigationTitle(project.name)
@@ -44,8 +33,9 @@ struct ProjectView: View {
             if isDropTarget {
                 Label("Drop to import", systemImage: "square.and.arrow.down")
                     .font(.title3.weight(.semibold))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.regularMaterial)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 18)
+                    .glassSurface(Capsule())
                     .allowsHitTesting(false)
             }
         }
@@ -57,26 +47,45 @@ struct ProjectView: View {
         #endif
     }
 
+    /// One glass capsule holding a tab for each environment. It scrolls when they don't fit.
     private var environmentTabs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(project.environments, id: \.self) { name in
-                    EnvironmentTab(name: name, isSelected: name == environment,
-                                   missing: model.workspace.missingKeys(project: project, environment: name).count) {
-                        chosenEnvironment = name
-                    }
-                    .contextMenu { environmentActions(name) }
-                }
-                Button { addEnvironment() } label: { Image(systemName: "plus").frame(width: 22, height: 22) }
-                    .buttonStyle(.borderless)
-                    .help("Add an environment")
-                    .accessibilityLabel("Add an environment")
-            }
+        ViewThatFits(in: .horizontal) {
+            tabRow
+            ScrollView(.horizontal, showsIndicators: false) { tabRow }
         }
+        .clipShape(Capsule())
+        .glassSurface(Capsule())
+    }
+
+    private var tabRow: some View {
+        HStack(spacing: 2) {
+            ForEach(project.environments, id: \.self) { name in
+                EnvironmentTab(name: name, isSelected: name == environment,
+                               missing: model.workspace.missingKeys(project: project, environment: name).count) {
+                    chosenEnvironment = name
+                }
+                .contextMenu { environmentActions(name) }
+            }
+            Button { addEnvironment() } label: {
+                Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Add an environment")
+            .accessibilityLabel("Add an environment")
+        }
+        .padding(4)
+        .fixedSize()
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("Show", selection: $page) {
+                Text("Values").tag(Page.values)
+                Text("Test Logins").tag(Page.logins)
+            }
+            .pickerStyle(.segmented)
+        }
         ToolbarItemGroup {
             Button { model.importFromClipboard() } label: { Label("Paste .env", systemImage: "doc.on.clipboard") }
                 .help("Import env values from the clipboard (⇧⌘V)")
@@ -165,7 +174,7 @@ private struct EnvironmentTab: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .frame(height: 28)
             .background(isSelected ? Color.accentColor.opacity(0.18) : .clear, in: Capsule())
             .contentShape(Capsule())
         }

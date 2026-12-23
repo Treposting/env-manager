@@ -1,0 +1,18 @@
+name: Temporary screenshots
+on: push
+jobs:
+  shots:
+    strategy: { matrix: { look: [light, dark] } }
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: CONFIG=debug ./scripts/build-app.sh
+      - run: |
+          [ ${{ matrix.look }} = dark ] && osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+          defaults read com.apple.universalaccess reduceTransparency || true
+          for S in values logins import key empty; do
+            ENV_MANAGER_DEMO=$S "build/Env Manager.app/Contents/MacOS/EnvManager" & P=$!
+            sleep 6; screencapture -x $S.png; kill $P || echo "NOT RUNNING $S"; sleep 1
+            sips -Z 1500 -s format jpeg -s formatOptions 70 $S.png --out $S.jpg >/dev/null
+            echo "BEGIN $S"; base64 -i $S.jpg -b 200; echo "END $S"
+          done
