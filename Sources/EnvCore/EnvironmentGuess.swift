@@ -14,7 +14,10 @@ public enum EnvironmentGuess {
     public static func guess(from entries: [EnvEntry]) -> String? {
         let found = Set(entries
             .filter { hints.contains($0.key) }
-            .compactMap { aliases[$0.value.lowercased()] })
+            .compactMap { canonicalName($0.value) })
         return found.count == 1 ? found.first : nil
     }
+
+    /// "Prod" and "production" both give "production". Nil for a name it doesn't know.
+    public static func canonicalName(_ name: String) -> String? { aliases[name.lowercased()] }
 }

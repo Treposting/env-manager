@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Env Manager for Mac</title>
+  <meta name="description" content="A Mac app that keeps every project's env values and test logins in your Keychain, and shows which ones are missing in each environment.">
+  <meta property="og:title" content="Env Manager for Mac">
+  <meta property="og:description" content="Keeps every project's env values and test logins on your Mac, and shows which ones are missing.">
+  <!-- Social sites need full addresses here: change this one when the custom domain is set up. -->
+  <meta property="og:image" content="https://treposting.github.io/env-manager/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/hyperlegible.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/hyperlegible-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* The page is an env file: each section is a KEY=value row. A row whose value doesn't exist
+       yet is flooded orange, the way the app marks one. Nothing else on the page is loud. */
+    @font-face { font-family: "Hyperlegible"; src: url(assets/hyperlegible.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+    @font-face { font-family: "Hyperlegible Mono"; src: url(assets/hyperlegible-mono.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+
+    :root {
+      --page: #FFFFFF;
+      --ink: #0C2F2A;
+      --soft: #48655F;
+      --rule: #0C2F2A;
+      --equals: #7FA79D;
+      --missing: #FFB03A;
+      --on-missing: #2B1B00;
+      --desk: #14685D;
+      --mono: "Hyperlegible Mono", ui-monospace, Menlo, monospace;
+      --side: clamp(18px, 3.4vw, 52px);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #0A211E; --ink: #E4F3ED; --soft: #A6C4BB; --rule: #3B5F58; --equals: #5F8C81; --desk: #104C45; color-scheme: dark; }
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { background: var(--page); color: var(--ink); font: 400 19px/1.55 "Hyperlegible", system-ui, sans-serif; }
+    a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+    a:hover { text-decoration-thickness: 3px; }
+    img { display: block; max-width: 100%; height: auto; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    code { font-family: var(--mono); overflow-wrap: anywhere; }
+    :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px var(--side); background: var(--page); border-bottom: 1.5px solid var(--rule); }
+    .bar img { width: 32px; height: 32px; }
+    .bar b { font-weight: 600; margin-right: auto; }
+    .bar > * { white-space: nowrap; flex-shrink: 0; }
+    .bar button { border: 0; border-radius: 99px; padding: 5px 16px; background: var(--missing); color: var(--on-missing); font-weight: 600; }
+
+    /* A row: the key on the left, its value on the right. */
+    .row { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 32px; padding: 34px var(--side) 40px; border-bottom: 1.5px solid var(--rule); }
+    .row > h2 { font: 500 clamp(19px, 1.9vw, 27px)/1.25 var(--mono); overflow-wrap: anywhere; }
+    .row > h2::after { content: "="; color: var(--equals); }
+    .row.long { padding-block: 34px 84px; }
+    .say { font-size: clamp(25px, 2.7vw, 38px); line-height: 1.24; letter-spacing: -.008em; max-width: 24em; text-wrap: pretty; }
+    .say + p, .note { margin-top: 18px; color: var(--soft); max-width: 36em; text-wrap: pretty; }
+
+    .missing { background: var(--missing); color: var(--on-missing); border-color: var(--on-missing); }
+    .missing > h2::after { color: inherit; opacity: .55; }
+    .missing .note { color: inherit; }
+    .missing + .row:not(.missing) { border-top: 0; }
+
+    .first { padding-block: 40px 72px; }
+    .first .icon { width: clamp(120px, 15vw, 212px); margin: 30px 0 0 -6px; }
+    h1 { font-weight: 450; font-size: clamp(36px, 5.5vw, 82px); line-height: 1.07; letter-spacing: -.024em; text-wrap: pretty; }
+
+    pre { font: 400 17px/1.75 var(--mono); overflow-x: auto; }
+
+    /* The window on a desk, running off the bottom like it's half behind the next row. */
+    .desk { display: block; background: var(--desk); color: #E9F7F1; padding-bottom: 0; overflow: hidden; }
+    .desk > h2::after { color: #7FC2B1; }
+    .desk picture { display: block; margin: 34px 0 -70px calc((100% + 32px) / 3); }
+    .desk img { width: 960px; max-width: none; }
+
+    .paste { position: relative; padding-bottom: 60px; }
+    .paste pre { font-size: clamp(15px, 1.65vw, 23px); line-height: 1.6; overflow: hidden; }
+    .paste pre span { background: #BFD9FF; color: #0C2F2A; box-shadow: 0 .18em 0 #BFD9FF, 0 -.18em 0 #BFD9FF; }
+    .paste picture { display: block; width: min(560px, 76%); margin: -74px 0 0 auto; position: relative; }
+    .paste img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)) drop-shadow(0 16px 26px rgb(0 0 0 / .22)); }
+
+    /* Try it: fill in the holes. */
+    .grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 34px; }
+    .grid col:first-child { width: 37%; }
+    .grid th { text-align: left; font-weight: 400; padding: 0; }
+    .grid thead th { color: var(--soft); padding-bottom: 6px; }
+    .grid tbody th { font: 500 18px/1.2 var(--mono); overflow-wrap: anywhere; }
+    .grid tbody th, .grid td { height: 48px; }
+    .grid td { padding: 3px 3px 3px 0; }
+    .grid td button { width: 100%; height: 100%; border: 0; text-align: left; padding: 0 12px; background: var(--missing); color: var(--on-missing); font-weight: 600; }
+    .grid td button:hover { background: #FFC469; }
+    .dots { display: flex; gap: 6px; padding-left: 12px; }
+    .dots i { width: 11px; height: 11px; border-radius: 50%; background: currentColor; }
+    .now i { animation: pop .22s backwards; }
+    .now i:nth-child(2) { animation-delay: .06s; }
+    .now i:nth-child(3) { animation-delay: .12s; }
+    @keyframes pop { from { transform: scale(0); } }
+    @media (prefers-reduced-motion: reduce) { .now i { animation: none; } }
+    .try { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; margin-top: 16px; }
+    .try button { border: 1.5px solid currentColor; background: none; border-radius: 99px; padding: 5px 18px; font-weight: 600; }
+    .try button:disabled { opacity: .45; cursor: default; }
+
+    .logins { overflow: hidden; margin-top: 34px; border: 1.5px solid var(--rule); border-radius: 14px; }
+    .logins img { width: 100%; }
+
+    .where { margin-top: 0; }
+    .where dt { font-weight: 650; }
+    .where dd { color: var(--soft); max-width: 36em; }
+    .where dd + dt { margin-top: 22px; }
+
+    @media (max-width: 820px) {
+      .bar { font-size: 17px; gap: 10px; }
+      .bar button { padding-inline: 13px; }
+      .row { grid-template-columns: minmax(0, 1fr); row-gap: 14px; padding-block: 24px 32px; }
+      .row.long { padding-bottom: 56px; }
+      .first .icon { width: 104px; margin-top: 16px; }
+      .desk { padding-bottom: 0; }
+      .desk picture { margin: 22px 0 -40px; }
+      .desk img { width: 720px; }
+      .paste picture { width: 100%; margin-top: 22px; }
+      .grid col:first-child { width: 0; }
+      .grid, .grid thead, .grid tbody { display: block; }
+      .grid colgroup, .grid thead th:first-child { display: none; }
+      .grid tr { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; }
+      .grid thead { font-size: 16px; }
+      .grid tbody th { grid-column: 1 / -1; height: auto; padding-top: 12px; }
+      .grid td { height: 46px; }
+      .dots { padding: 14px 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <img src="assets/logo.svg" alt="">
+    <b>Env Manager</b>
+    <button type="button" id="filter" aria-pressed="false" hidden></button>
+    <a href="https://github.com/Treposting/env-manager">GitHub</a>
+  </div>
+
+  <main>
+    <section class="row first">
+      <div>
+        <picture>
+          <source srcset="assets/icon-dark.webp" media="(prefers-color-scheme: dark)">
+          <img class="icon" src="assets/icon.webp" width="512" height="512" alt="The app icon: an equals sign with three dots for its lower bar.">
+        </picture>
+      </div>
+      <h1>A Mac app that keeps every project's env values and test logins, and points at the ones you forgot.</h1>
+    </section>
+
+    <section class="row missing" id="download">
+      <h2>DOWNLOAD</h2>
+      <div>
+        <p class="say">Missing. The first release isn't out yet.</p>
+        <p class="note">You can build it today if you have Xcode 26. It runs on macOS 13 and later.</p>
+        <pre tabindex="0" style="margin-top:18px"><code>git clone https://github.com/Treposting/env-manager
+cd env-manager
+make run</code></pre>
+      </div>
+    </section>
+
+    <section class="row desk">
+      <h2>SCREENSHOT</h2>
+      <picture>
+        <source srcset="assets/values-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="assets/values-light.webp" width="960" height="620" alt="The Env Manager window. Tabs for production, staging and development each show how many values are missing. Below, a list of keys with their values hidden.">
+      </picture>
+    </section>
+
+    <section class="row long">
+      <h2>MISSING_VALUES</h2>
+      <div>
+        <p class="say">Add a key and it turns up in all of your environments, empty. It stays orange until you fill it in.</p>
+        <table class="grid" id="grid">
+          <colgroup><col><col><col><col></colgroup>
+          <thead><tr><th scope="col">Try it</th><th scope="col">production</th><th scope="col">staging</th><th scope="col">development</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="try">
+          <button type="button" id="add">Add a key</button>
+          <p aria-live="polite" id="count"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="row paste">
+      <h2>PASTE_A_WHOLE_FILE</h2>
+      <div>
+        <pre aria-label="Four lines of a .env file, selected"><span>NODE_ENV=staging</span>
+<span>DATABASE_URL=postgres://demo:changed@localhost/shop</span>
+<span>REDIS_URL=redis://localhost:6379</span>
+<span>SMTP_HOST=</span>
+
+
+</pre>
+        <picture>
+          <source srcset="assets/import-dark.webp" media="(prefers-color-scheme: dark)">
+          <img loading="lazy" src="assets/import-light.webp" width="580" height="470" alt="The import sheet. It suggests staging, and marks one key as new and one as changing.">
+        </picture>
+        <p class="note">It read <code>NODE_ENV</code> and suggested staging. It also noticed that <code>DATABASE_URL</code> would replace a value you already have, and that <code>SMTP_HOST</code> came in empty. Nothing is saved until you press Import.</p>
+      </div>
+    </section>
+
+    <section class="row long">
+      <h2>TEST_LOGINS</h2>
+      <div>
+        <p class="say">The admin account on staging, the customer with the expired card. Their passwords live here too, one click from your clipboard.</p>
+        <picture class="logins" style="display:block">
+          <source srcset="assets/logins-crop-dark.webp" media="(prefers-color-scheme: dark)">
+          <img loading="lazy" src="assets/logins-crop-light.webp" width="728" height="220" alt="Two test logins in production, each with a username and a hidden password, and buttons to copy them.">
+        </picture>
+      </div>
+    </section>
+
+    <section class="row long">
+      <h2>STORED_IN</h2>
+      <dl class="where">
+        <dt>Your Keychain</dt>
+        <dd>Every env value, test username and password.</dd>
+        <dt><code>~/Library/Application Support/Env Manager/projects.json</code></dt>
+        <dd>Names only: projects, environments, keys, and the labels on your test logins.</dd>
+        <dt>Anywhere else</dt>
+        <dd>Nothing. There's no account and no server. Once an hour the app asks GitHub if there's a newer version, and you can switch that off.</dd>
+      </dl>
+    </section>
+
+    <section class="row missing">
+      <h2>GIT_WARNING</h2>
+      <p class="say">Missing. It should stop you before you commit a secret.</p>
+    </section>
+    <section class="row missing">
+      <h2>ICLOUD_SYNC</h2>
+      <p class="say">Missing. For now, one Mac.</p>
+    </section>
+    <section class="row missing">
+      <h2>WINDOWS_VERSION</h2>
+      <p class="say">Missing. After the Mac app has settled.</p>
+    </section>
+
+    <section class="row" style="border-bottom:0">
+      <h2>MADE_BY</h2>
+      <div>
+        <p class="say"><a href="https://github.com/0nahid">Nahid Hassan Bulbul</a>, who also makes <a href="https://treposting.github.io/marquee/">Marquee</a>.</p>
+        <p>Something broken? <a href="https://github.com/Treposting/env-manager/issues">Open an issue</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+
+    // The orange button does what it does in the app: show only what's missing.
+    const filter = $('#filter');
+    function updateFilter() {
+      const on = filter.getAttribute('aria-pressed') === 'true';
+      const rows = [...document.querySelectorAll('main > .row')];
+      const missing = rows.filter((row) => row.classList.contains('missing'));
+      rows.forEach((row) => { row.hidden = on && !missing.includes(row); });
+      filter.hidden = false;
+      filter.textContent = on ? 'Show all' : `${missing.length} missing`;
+    }
+    filter.onclick = () => {
+      filter.setAttribute('aria-pressed', filter.getAttribute('aria-pressed') !== 'true');
+      updateFilter();
+      scrollTo(0, 0);
+    };
+    updateFilter();
+
+    const environments = ['production', 'staging', 'development'];
+    const body = $('#grid tbody');
+    const add = $('#add');
+    const spare = ['SENTRY_DSN', 'WEBHOOK_SECRET', 'MAPS_KEY'];
+
+    function fill(cell, isNew) {
+      cell.innerHTML = `<span class="dots${isNew ? ' now' : ''}" role="img" aria-label="Has a value"><i></i><i></i><i></i></span>`;
+    }
+    function addRow(key, values) {
+      const row = body.insertRow();
+      row.innerHTML = `<th scope="row">${key}</th>`;
+      environments.forEach((name, i) => {
+        const cell = row.insertCell();
+        if (values[i]) return fill(cell);
+        const hole = document.createElement('button');
+        hole.type = 'button';
+        hole.textContent = 'Fill in';
+        hole.setAttribute('aria-label', `Fill in ${key} for ${name}`);
+        hole.onclick = () => {
+          const holes = [...body.querySelectorAll('button')];
+          const next = holes[holes.indexOf(hole) + 1] || holes.find((other) => other !== hole) || add;
+          fill(cell, true);
+          updateCount();
+          next.focus({ preventScroll: true });
+        };
+        cell.append(hole);
+      });
+    }
+    function updateCount() {
+      const left = body.querySelectorAll('button').length;
+      $('#count').textContent = left ? `${left} missing` : 'Nothing missing';
+    }
+    addRow('DATABASE_URL', [1, 1, 1]);
+    addRow('PAYMENT_KEY', [0, 1, 1]);
+    addRow('SMTP_HOST', [1, 0, 0]);
+    updateCount();
+    add.onclick = () => {
+      addRow(spare.shift(), [0, 0, 0]);
+      add.disabled = !spare.length;
+      updateCount();
+    };
+
+    // Once there's a release, DOWNLOAD stops being missing.
+    fetch('https://api.github.com/repos/Treposting/env-manager/releases/latest')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((release) => {
+        const dmg = release?.assets.find((asset) => asset.name.endsWith('.dmg'));
+        if (!dmg) return;
+        const row = $('#download');
+        const link = document.createElement('a');
+        link.href = dmg.browser_download_url;
+        link.textContent = dmg.name;
+        row.querySelector('.say').replaceChildren(link);
+        row.querySelector('.note').textContent = `${(dmg.size / 1e6).toFixed(1)} MB, for Apple Silicon and Intel, macOS 13 and later. After that it updates itself. Or build it:`;
+        row.classList.remove('missing');
+        updateFilter();
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

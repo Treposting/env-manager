@@ -1,0 +1,118 @@
+name: Release
+
+# Actions → Release → Run workflow. Tests, builds and signs the app, then creates the vX.Y.Z
+# tag and a GitHub Release, which installed copies pick up. See docs/RELEASING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.2.0. Leave empty to use the one in Resources/Info.plist."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PLIST=Resources/Info.plist
+          CURRENT="$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PLIST")"
+          VERSION="${INPUT_VERSION#v}"
+          VERSION="${VERSION:-$CURRENT}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a version like 1.2.3"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists. Pick a new version."; exit 1
+          fi
+          awk -v v="$VERSION" 'index($0, "## " v " ") == 1 {found = 1; next} found && /^## / {exit} found' \
+            CHANGELOG.md | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if [[ ! -s "$RUNNER_TEMP/notes.md" ]]; then
+            echo "::error::CHANGELOG.md has no section for $VERSION. Add '## $VERSION — date' first."; exit 1
+          fi
+          if [[ "$VERSION" != "$CURRENT" ]]; then
+            BUILD="$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$PLIST")"
+            /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $VERSION" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set CFBundleVersion $((BUILD + 1))" "$PLIST"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - run: swift test
+
+      - name: Import the signing certificate
+        env:
+          CERT_P12: ${{ secrets.MACOS_SIGNING_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+          CERT_NAME: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CERT_P12" ]]; then
+            echo "::error::Add the signing secrets first (docs/RELEASING.md). Releases are never signed ad hoc."; exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p "" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "" "$KEYCHAIN"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          # A self-signed identity isn't trusted, so codesign can't find it by name. Use its hash.
+          HASH="$(security find-identity -p codesigning "$KEYCHAIN" | awk -v n="\"$CERT_NAME\"" 'index($0, n) {print $2; exit}')"
+          if [[ -z "$HASH" ]]; then
+            echo "::error::The certificate doesn't contain the identity named in MACOS_SIGNING_IDENTITY."; exit 1
+          fi
+          echo "SIGN_IDENTITY=$HASH" >> "$GITHUB_ENV"
+
+      - name: Build the universal app, DMG and update zip
+        run: ./scripts/make-dmg.sh
+
+      - name: Check the signature
+        run: |
+          set -euo pipefail
+          codesign --verify --strict "build/Env Manager.app"
+          codesign -dr - "build/Env Manager.app" 2>&1 | grep "certificate leaf"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet Resources/Info.plist; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Release v$VERSION" Resources/Info.plist
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          cat >> "$RUNNER_TEMP/notes.md" <<EOF
+
+          ### Install
+          1. Download **EnvManager-$VERSION.dmg** below and drag Env Manager into Applications.
+          2. The app isn't notarized by Apple. If macOS blocks it the first time, open **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+          Already using Env Manager? Choose **Check for Updates…** in the Env Manager menu.
+
+          For Apple Silicon and Intel, macOS 13 or later.
+          EOF
+          gh release create "v$VERSION" "build/EnvManager-$VERSION.dmg" "build/EnvManager-$VERSION.zip" \
+            --title "Env Manager $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$(git rev-parse HEAD)"
+          if [[ "$IS_PRIVATE" == "true" ]]; then
+            echo "::warning::This repository is private, so installed copies can't see this release or update to it."
+          fi
