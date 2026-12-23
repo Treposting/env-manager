@@ -146,8 +146,10 @@ final class SyncMergeTests: XCTestCase {
     }
 
     func testRandomEditsNeverLoseAValueAndBothMacsAgree() throws {
-        var random = SystemRandomNumberGenerator()
-        for _ in 0..<300 {
+        // The same edits every time, so a failure can be repeated.
+        var random = Seeded(state: 2026)
+        var asked = 0
+        for _ in 0..<1000 {
             let one = try makeWorkspace(base.snapshot), two = try makeWorkspace(base.snapshot)
             var written: [String] = []
             for (mac, workspace) in [one, two].enumerated() {
@@ -167,14 +169,34 @@ final class SyncMergeTests: XCTestCase {
                 let kept = workspace.project(id)?.environments.flatMap { workspace.values(project: id, environment: $0).values } ?? []
                 written += kept.filter { $0.hasPrefix("value-") }
             }
-            let merged = SyncMerge(base: base.snapshot, mine: one.snapshot, theirs: two.snapshot)
-            XCTAssertEqual(merged.conflicts, [])
+            var merged = SyncMerge(base: base.snapshot, mine: one.snapshot, theirs: two.snapshot)
+            if !merged.conflicts.isEmpty {
+                // Both renamed the login's environment, each to something else. That's the only thing to ask about.
+                XCTAssertEqual(merged.conflicts.map(\.title), ["Test login “Owner”"])
+                asked += 1
+                merged = SyncMerge(base: base.snapshot, mine: one.snapshot, theirs: two.snapshot,
+                                   choices: [merged.conflicts[0]: asked % 2 == 0 ? .mine : .theirs])
+                XCTAssertEqual(merged.conflicts, [])
+            }
             let result = try makeWorkspace(merged.result)
             let values = result.project(id)?.environments.flatMap { result.values(project: id, environment: $0).values } ?? []
             for value in written { XCTAssertTrue(values.contains(value), "\(value) was lost") }
             XCTAssertEqual(result.snapshot, merged.result)
             XCTAssertEqual(SyncMerge(base: two.snapshot, mine: two.snapshot, theirs: merged.result).result, merged.result)
         }
+        XCTAssertGreaterThan(asked, 0)
+    }
+}
+
+private struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }
 
