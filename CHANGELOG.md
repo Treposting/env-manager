@@ -2,6 +2,11 @@
 
 The Release workflow copies a version's section into its GitHub release, which the app shows before updating. Write it for the people using the app.
 
+## 0.1.1 — 2026-12-23
+
+### Fixed
+- The environment tabs no longer show the number of missing env values while you're looking at test logins.
+
 ## 0.1.0 — 2026-12-23
 
 First version.
