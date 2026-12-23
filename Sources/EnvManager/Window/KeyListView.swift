@@ -126,16 +126,21 @@ private struct KeyRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !value.isEmpty {
+            // Kept in place when there's no value, so the columns line up.
+            HStack(spacing: 12) {
                 RevealButton(name: key, isRevealed: $isRevealed)
                 CopyButton(label: "Copy \(key)", text: value)
             }
+            .opacity(value.isEmpty ? 0 : 1)
+            .disabled(value.isEmpty)
+            .accessibilityHidden(value.isEmpty)
             Button(action: edit) { Image(systemName: "pencil").frame(width: 18) }
                 .buttonStyle(.borderless)
                 .help("Edit \(key)")
                 .accessibilityLabel("Edit \(key)")
         }
         .padding(.vertical, 6)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 }
 

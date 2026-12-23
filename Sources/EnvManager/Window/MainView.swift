@@ -42,7 +42,7 @@ struct MainView: View {
                 if let project = model.selectedProject {
                     ProjectView(model: model, project: project).id(project.id)
                 } else {
-                    EmptyState(symbol: "square.stack.3d.up", title: "No project selected",
+                    EmptyState(symbol: "square.stack.3d.up", title: model.projects.isEmpty ? "No projects yet" : "No project selected",
                                message: "A project keeps its env values and test logins together, for each environment.") {
                         Button("New Project…") { model.newProject() }
                     }
