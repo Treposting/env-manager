@@ -7,7 +7,15 @@ struct EnvManagerApp: App {
 
     var body: some Scene {
         Window("Env Manager", id: "main") {
+            #if DEBUG
+            if Demo.screen == "sync" || Demo.screen == "password" {
+                SettingsView(model: model).task { model.load() }
+            } else {
+                MainView(model: model)
+            }
+            #else
             MainView(model: model)
+            #endif
         }
         .defaultSize(width: 960, height: 620)
         .commands {
@@ -25,10 +33,11 @@ struct EnvManagerApp: App {
             }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Updater.shared.check(userInitiated: true) }
+                SyncCommand()
             }
         }
 
-        Settings { SettingsView() }
+        Settings { SettingsView(model: model) }
     }
 }
 
@@ -40,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         UpdateNotifier.setUp()
         Updater.shared.startAutomaticChecks()
+        SyncModel.shared.start()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        SyncModel.shared.finishBeforeQuitting { sender.reply(toApplicationShouldTerminate: true) } ? .terminateLater : .terminateNow
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

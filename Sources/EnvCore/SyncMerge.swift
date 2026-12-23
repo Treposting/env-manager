@@ -37,6 +37,14 @@ public struct SyncConflict: Identifiable, Hashable {
     /// Can hold secrets, so hide them until the user asks.
     public let mine: String
     public let theirs: String
+
+    public init(id: String, project: String, title: String, mine: String, theirs: String) {
+        self.id = id
+        self.project = project
+        self.title = title
+        self.mine = mine
+        self.theirs = theirs
+    }
 }
 
 /// Combines this Mac's projects with another Mac's, starting from the last version both had.

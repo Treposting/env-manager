@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published var question: DeleteQuestion?
     @Published var problem: String?
     let workspace: Workspace
+    /// Called after each change made here, so it can be synced.
+    var onChange: () -> Void = {}
 
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Env Manager", isDirectory: true)
@@ -50,6 +52,7 @@ final class AppModel: ObservableObject {
             try workspace.load()
             phase = .ready
             if selectedProject == nil { selection = projects.first?.id }
+            SyncModel.shared.syncNow()
         } catch {
             phase = .failed(error.localizedDescription)
         }
@@ -59,6 +62,17 @@ final class AppModel: ObservableObject {
     func change(_ body: (Workspace) throws -> Void) throws {
         objectWillChange.send()
         try body(workspace)
+        onChange()
+    }
+
+    /// Takes in what another Mac saved, and refreshes the windows.
+    func merge(_ version: SyncVersion?, with engine: SyncEngine,
+               choices: [SyncConflict: SyncSide]) throws -> SyncEngine.Outcome {
+        let outcome = try engine.merge(version, into: workspace, choices: choices)
+        if case .conflicts = outcome { return outcome }
+        objectWillChange.send()
+        if selectedProject == nil { selection = projects.first?.id }
+        return outcome
     }
 
     /// Like `change`, with failures shown in an alert.
@@ -83,7 +97,9 @@ final class AppModel: ObservableObject {
     func delete(_ project: Project) {
         question = DeleteQuestion(
             title: "Delete “\(project.name)”?",
-            message: "Its keys, values and test logins are deleted from this Mac. This can't be undone.",
+            message: SyncModel.shared.isOn
+                ? "Its keys, values and test logins are deleted from all your synced Macs. This can't be undone."
+                : "Its keys, values and test logins are deleted from this Mac. This can't be undone.",
             button: "Delete Project"
         ) { try $0.deleteProject(project.id) }
     }
